@@ -1,36 +1,46 @@
 # Comrade Agency
 
-Comrade Agency — desktop chat app for AI agents with providers, MCP connections and single-file code artifacts.
+Comrade Agency — desktop chat app powered by the local Comrade Ship engine, with MCP connections and single-file code artifacts.
 
 Russian interface, Microsoft Office reference, avatars and MCP OAuth: see [IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
 Install dependencies with `npm install`, then `npm test` for automated checks, `npm start` to run.
-A desktop messenger for AI agents. Bring your own model providers, hand each agent a
-set of MCP connections, and every reply that carries code becomes **one runnable
+A desktop messenger for AI agents. Select a local GGUF model for Comrade Ship, hand
+each agent a set of tools, and every reply that carries code becomes **one runnable
 artifact** — a single file you can preview, copy or save.
 
-Black and white, no telemetry. API keys stay on your machine; web search sends a query
-to DuckDuckGo only for agents where it is enabled.
+Black and white, no telemetry. Model inference and conversation memory stay on your
+machine. Optional web search and remote MCP connections make network requests only
+when explicitly enabled and used.
 
 ![Comrade Agency](src/renderer/assets/logo.svg)
 
 ## Features
 
-- **Providers** — add as many OpenAI-compatible endpoints as you like. Each provider
-  keeps its own display name, API key, base URL, optional extra headers, a token limit
-  and any number of models (`id` + display name).
+- **Comrade Ship** — runs local GGUF inference through a persistent Rust/llama.cpp
+  process. Select a model, context size, GPU layers, response style and output limit;
+  no cloud model API is used.
+- **Expert review** — three local expert passes check evidence, clarity and reasoning;
+  a separate local judge produces the final answer. Disable this in engine settings
+  for faster single-pass replies.
+- **Topic bank** — keeps a private, searchable index of topics from your messages.
+  Only user-written excerpts are stored, notes are retrieved when relevant, and the
+  bank can be inspected or cleared in engine settings.
 - **Agents** — name, avatar (built-in cat pack or your own upload), system prompt,
-  provider + model, temperature and the connections it is allowed to use.
+  temperature, a per-agent local GGUF model, and the tools it is allowed to use.
 - **Web search** — opt in per agent to let it search DuckDuckGo for current references.
   Search queries are sent to DuckDuckGo only when the agent calls the search tool.
 - **Computer control** — opt in per agent to let it run terminal commands or change
-  selected app preferences. Every command and each settings change requires a separate
-  native confirmation; commands are time- and output-limited. App-setting changes are
-  restricted to language, theme, reasoning visibility, automatic artifact opening and
-  sidebar width.
+  selected app preferences, and discover installed CLI-Anything app harnesses on PATH.
+  The model can use a matching installed harness through the terminal; this does not
+  install harnesses or provide a universal control interface for every app. Every
+  command and each settings change requires a separate native confirmation; commands
+  are time- and output-limited. App-setting changes are restricted to language, theme,
+  reasoning visibility, automatic artifact opening and sidebar width.
 - **Chats** — messenger layout: sidebar of chats on the left, conversation in the
   middle. Streamed replies, rotating "thinking" captions, visible reasoning blocks and
-  tool runs. Attach UTF-8 text/code, PDF or DOCX files (up to 8 MB each, 10 per
+  tool runs. Set a local custom wallpaper with separate light/dark dimming, grain and
+  blur filters. Attach UTF-8 text/code, PDF or DOCX files (up to 8 MB each, 10 per
   message); their extracted text is sent as reference context.
 - **Reminders** — ask an agent to create a one-time reminder. Comrade Agency sends a
   desktop notification at the scheduled time and keeps working after the window closes;
@@ -52,7 +62,8 @@ to DuckDuckGo only for agents where it is enabled.
 
 ## Requirements
 
-- Node.js 20+ and npm (only to install and package)
+- Node.js 20+, npm, Rust 1.80+ and Cargo (to build and package the local engine)
+- A local GGUF model file (not bundled with the app)
 - macOS 11+ or Windows 10+
 
 ```bash
@@ -62,13 +73,11 @@ npm start          # run the app from source
 
 First run shows the welcome screen:
 
-1. **Add a provider** — pick a preset (OpenAI, Anthropic, OpenRouter, Groq, Mistral,
-   DeepSeek, xAI, Ollama) or fill in a custom base URL, then use **Fetch models**
-   to discover available models. Ollama models are read from its local `/api/tags`
-   endpoint; chat requests use its OpenAI-compatible `/v1` API. For other providers,
-   the base URL is the OpenAI-style prefix (for example
-   `https://api.openai.com/v1`) and the app appends `/chat/completions` and `/models`.
-2. **Create an agent** — `+ New Agent` in the sidebar: name, avatar, prompt, model.
+1. **Choose a default GGUF model** — open **Comrade Ship** and select a local `.gguf`
+   file. On Apple Silicon, GPU offload is enabled by default; lower GPU layers if the
+   model does not fit in memory.
+2. **Create an agent** — choose the default model or assign a different local GGUF.
+   Use **Add GGUF…** in the agent editor to add another model to the picker.
 3. **Connect tools** — `Connections` → *Browse catalog*, then *Sync tools* to pull the
    tool list from the server and tick the connections the agent may use.
 
@@ -76,7 +85,7 @@ First run shows the welcome screen:
 
 ```bash
 npm install
-npm test          # unit tests: store, i18n, knowledge, avatars, MCP, projects, reminders
+npm test          # unit tests: local engine bridge, topic bank, store, MCP, projects, reminders
 python3 tests/check_assets.py   # renderer paths, reference schema, package deps
 ```
 
@@ -95,11 +104,13 @@ python3 tests/check_assets.py   # renderer paths, reference schema, package deps
 ```bash
 npm run icons      # logo.png -> build/icon.icns, build/icon.ico, PNG set
 npm run dist:mac   # dmg + zip for arm64 and x64  -> dist/
-npm run dist:win   # nsis installer + portable x64 -> dist/
+npm run dist:win   # run on Windows: nsis installer + portable x64 -> dist/
 ```
 
-The build ships `src/**` and `assets/**` inside the asar bundle; fonts are bundled so
-the interface renders identically offline.
+The build compiles Comrade Ship for each packaged architecture and ships its native
+sidecar next to the app. Cross-architecture macOS builds require both Rust targets
+(`aarch64-apple-darwin` and `x86_64-apple-darwin`). GGUF weights are not bundled;
+choose a model after launch. Fonts are bundled locally.
 
 ## Layout
 
@@ -108,7 +119,10 @@ src/main/            Electron main process
   main.js            window, menu, IPC surface
   preload.js         context-isolated bridge (window.comrade)
   services/store.js  JSON store with atomic writes + normalize
-  services/ai.js     OpenAI-compatible streaming + tool dispatch
+  services/comrade-ship.js local expert/judge orchestration and memory retrieval
+  services/local-engine.js persistent Rust sidecar and streaming protocol
+  services/topic-bank.js local topic extraction and retrieval
+  services/ai.js     MCP server listing and legacy provider helpers
   services/project-files.js local text, PDF and DOCX extraction
   services/mcp.js    MCP tool namespacing / schema flattening
   services/stdio.js  short-lived stdio MCP bridge
@@ -131,8 +145,8 @@ tests/               node --test unit tests + check_assets.py
 
 ## Notes
 
-- API keys are only ever read by the main process; the renderer sends `providerId` +
-  `modelId` and the main process resolves the endpoint and credentials.
+- Chat inference uses the agent's selected local GGUF model, or the configured
+  default; the renderer never supplies a model endpoint or API key.
 - Remote MCP traffic runs in the main process too, so the renderer keeps a strict
   `connect-src 'self'` policy.
 - Computer-control permission is off by default and checked in the main process.

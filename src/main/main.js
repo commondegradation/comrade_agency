@@ -11,6 +11,8 @@ if (process.env.COMRADE_NO_SANDBOX === '1') {
 
 const store = require('./services/store');
 const ai = require('./services/ai');
+const comradeShip = require('./services/comrade-ship');
+const localEngine = require('./services/local-engine');
 const mcp = require('./services/mcp');
 const webSearch = require('./services/web-search');
 const reminderService = require('./services/reminders');
@@ -102,7 +104,7 @@ function buildTrayMenu() {
 }
 
 function createTray() {
-  const iconPath = path.join(__dirname, '../renderer/assets/logo.svg');
+  const iconPath = path.join(__dirname, '../renderer/assets/logo.png');
   let icon = nativeImage.createFromPath(iconPath);
   if (icon.isEmpty()) throw new Error(`Could not load tray icon: ${iconPath}`);
   icon = icon.resize({ width: 16, height: 16 });
@@ -183,6 +185,16 @@ ipcMain.handle('store:set', (_e, value) => {
   return result;
 });
 ipcMain.handle('store:reveal', () => shell.showItemInFolder(store.filePath()));
+ipcMain.handle('engine:pick-model', async () => {
+  const isEnglish = store.get().ui?.locale === 'en';
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: isEnglish ? 'Choose a local GGUF model' : 'Выберите локальную GGUF-модель',
+    properties: ['openFile'],
+    filters: [{ name: 'GGUF model', extensions: ['gguf'] }]
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return result.filePaths[0];
+});
 
 ipcMain.handle('reminder:create', (_e, input = {}) => {
   const data = store.get();
@@ -278,7 +290,9 @@ ipcMain.handle('file:openPath', (_e, p) => shell.openPath(p));
 /* ------------------------------------------------------------------ *
  * IPC: AI streaming
  * ------------------------------------------------------------------ */
-ipcMain.handle('ai:listModels', (_e, options) => ai.listModels(options));
+ipcMain.handle('ai:listModels', () => {
+  throw new Error('Cloud model providers are disabled. Configure a local GGUF model in Comrade Ship settings.');
+});
 
 ipcMain.handle('ai:start', (e, payload) => {
   const id = `s${++streamSeq}`;
@@ -307,7 +321,7 @@ ipcMain.handle('ai:start', (e, payload) => {
       if (requested.has(tool.function.name)) payload.tools.push(tool.function);
     }
   }
-  ai.runStream(payload, {
+  comradeShip.runStream(payload, {
     signal: controller.signal,
     onEvent: send
   })
@@ -367,6 +381,11 @@ function computerControlAgent(agentId) {
   if (!agent || agent.computerControl !== true) throw new Error('Для агента не включено управление компьютером.');
   return agent;
 }
+
+ipcMain.handle('computer:listHarnesses', (_e, { agentId }) => {
+  computerControlAgent(agentId);
+  return computerControl.listSoftwareHarnesses();
+});
 
 function computerControlDialog(agent, { title, message, detail }) {
   return dialog.showMessageBox(mainWindow, {
@@ -530,6 +549,9 @@ app.on('before-quit', () => {
   isQuitting = true;
   if (reminderTimer) clearTimeout(reminderTimer);
   reminderTimer = null;
+  localEngine.cancelAll().catch((error) => {
+    console.error('[comrade-ship] could not stop engine during shutdown:', error.message);
+  });
   if (tray) {
     tray.destroy();
     tray = null;

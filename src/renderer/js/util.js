@@ -75,19 +75,26 @@
     return t.length > n ? `${t.slice(0, n - 1)}…` : t;
   };
 
-  /** Minimal, safe Markdown -> HTML. Raw HTML is escaped first. */
+  U.stripThink = (text) =>
+    String(text ?? '').replace(/<think\b[^>]*>[\s\S]*?(?:<\/think\s*>|$)/gi, '');
+
+  /** Minimal, safe Markdown -> HTML. Raw HTML outside code fences is escaped. */
   U.md = (text) => {
-    let src = U.esc(text || '');
+    let src = String(text || '');
     const blocks = [];
     src = src.replace(/```([\w+#.-]*)\n([\s\S]*?)```/g, (m, lang, code) => {
       const i = blocks.length;
+      const highlighted = window.Artifact?.highlight
+        ? window.Artifact.highlight(code.replace(/\n$/, ''), lang)
+        : U.esc(code.replace(/\n$/, ''));
       blocks.push(
         `<div class="code-block"><div class="code-head"><span>${U.esc(lang || 'text')}</span>` +
           `<button class="copy-btn" data-copy="${i}">Copy</button></div>` +
-          `<pre><code>${code.replace(/\n$/, '')}</code></pre></div>`
+          `<pre><code>${highlighted}</code></pre></div>`
       );
       return `\u0000B${i}\u0000`;
     });
+    src = U.esc(src);
     if (/^\s*\|.*\|\s*\n\s*\|[\s:|-]+\|/m.test(src)) src = U.mdTable(src);
 
     src = src

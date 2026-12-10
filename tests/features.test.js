@@ -28,6 +28,7 @@ test('renderer store enforces the same connection selection and defaults Russian
       WEB_SEARCH_TOOL:{type:'function',function:{name:'web_search'}},
       REMINDER_TOOLS:reminders.TOOLS,
       COMPUTER_CONTROL_TOOLS:[
+        {type:'function',function:{name:'list_available_software_harnesses'}},
         {type:'function',function:{name:'run_terminal_command'}},
         {type:'function',function:{name:'get_app_settings'}},
         {type:'function',function:{name:'update_app_settings'}}
@@ -47,6 +48,7 @@ test('renderer store enforces the same connection selection and defaults Russian
   assert.ok(enabled.includes('web_search'));
   assert.ok(!builtIns.includes('run_terminal_command'));
   const computer=S.toolsForAgent({connectionIds:[],computerControl:true}).tools.map(tool=>tool.function.name);
+  assert.ok(computer.includes('list_available_software_harnesses'));
   assert.ok(computer.includes('run_terminal_command'));
   assert.ok(computer.includes('get_app_settings'));
   assert.ok(computer.includes('update_app_settings'));
@@ -72,7 +74,7 @@ test('project instructions and attached file text reach the model as quoted refe
   const project={id:'project-1',systemPrompt:'Use concise answers',context:'Product version 3',files:[{name:'notes.md',text:'Reference fact'}]};
   let captured;
   const S={
-    data:{activeChatId:chat.id,activeAgentId:agent.id,ui:{locale:'en'}},
+    data:{activeChatId:chat.id,activeAgentId:agent.id,ui:{locale:'en'},comradeShip:{modelPath:'/models/test.gguf'}},
     streaming:false,
     activeChat:()=>chat,activeAgent:()=>agent,chat:id=>id===chat.id?chat:null,agent:id=>id===agent.id?agent:null,
     project:id=>id===project.id?project:null,toolsForAgent:()=>({tools:[]}),persist:()=>{},touchChat:()=>{}

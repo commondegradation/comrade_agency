@@ -7,6 +7,38 @@
   const api = window.comrade;
   const U = window.U;
 
+  const normalizeWallpaperFilter = (value, fallback) => {
+    const filter = value && typeof value === 'object' ? value : {};
+    const bounded = (key, max) => {
+      const number = Number(filter[key]);
+      return Number.isFinite(number) ? Math.round(Math.min(max, Math.max(0, number))) : fallback[key];
+    };
+    return {
+      dim: bounded('dim', 80),
+      noise: bounded('noise', 50),
+      blur: bounded('blur', 12)
+    };
+  };
+
+  const normalizeChatWallpaper = (value) => {
+    const defaults = {
+      image: '',
+      light: { dim: 12, noise: 8, blur: 0 },
+      dark: { dim: 32, noise: 8, blur: 0 }
+    };
+    const wallpaper = value && typeof value === 'object' ? value : {};
+    const image = typeof wallpaper.image === 'string'
+      && wallpaper.image.length <= 7000000
+      && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(wallpaper.image)
+      ? wallpaper.image
+      : '';
+    return {
+      image,
+      light: normalizeWallpaperFilter(wallpaper.light, defaults.light),
+      dark: normalizeWallpaperFilter(wallpaper.dark, defaults.dark)
+    };
+  };
+
   const defaults = () => ({
     schemaVersion: 1,
     providers: [],
@@ -17,6 +49,17 @@
     connections: [],
     activeAgentId: null,
     activeChatId: null,
+    comradeShip: {
+      modelPath: '',
+      modelLibrary: [],
+      contextSize: 4096,
+      gpuLayers: 0,
+      maxTokens: 768,
+      style: 'friendly, conversational, supportive, and direct',
+      expertReview: true,
+      memoryEnabled: true,
+      topicBank: []
+    },
     ui: {
       locale: 'ru',
       showThinking: true,
@@ -24,7 +67,12 @@
       artifactTab: 'preview',
       sidebarWidth: 300,
       sidebarCollapsed: false,
-      theme: 'light'
+      theme: 'light',
+      chatWallpaper: {
+        image: '',
+        light: { dim: 12, noise: 8, blur: 0 },
+        dark: { dim: 32, noise: 8, blur: 0 }
+      }
     }
   });
 
@@ -56,6 +104,14 @@
     const raw = await api.store.get();
     S.data = Object.assign(defaults(), raw || {});
     S.data.ui = Object.assign(defaults().ui, S.data.ui || {});
+    S.data.ui.chatWallpaper = normalizeChatWallpaper(S.data.ui.chatWallpaper);
+    S.data.comradeShip = Object.assign(defaults().comradeShip, S.data.comradeShip || {});
+    S.data.comradeShip.modelLibrary = Array.isArray(S.data.comradeShip.modelLibrary)
+      ? S.data.comradeShip.modelLibrary
+      : [];
+    S.data.comradeShip.topicBank = Array.isArray(S.data.comradeShip.topicBank)
+      ? S.data.comradeShip.topicBank.slice(-200)
+      : [];
     // Chats in memory hold transient stream bookkeeping; never persisted.
     S.data.chats.forEach((c) => {
       c.messages.forEach((m) => {
@@ -129,10 +185,8 @@
   };
 
   S.modelLabel = (agent) => {
-    if (!agent) return 'no model';
-    const p = S.provider(agent.providerId);
-    const m = p && (p.models || []).find((x) => x.id === agent.modelId);
-    return m ? m.name : agent.modelId || 'no model';
+    const modelPath = agent?.modelPath || S.data.comradeShip?.modelPath || '';
+    return modelPath.split(/[\\/]/).pop().replace(/\.gguf$/i, '') || 'Comrade Ship · no model';
   };
 
   /* ---------------- mutations ---------------- */

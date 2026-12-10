@@ -2,7 +2,7 @@
   "name": "comrade-agency",
   "productName": "Comrade Agency",
   "version": "1.1.0",
-  "description": "Comrade Agency — desktop chat app for AI agents with providers, MCP connections and single-file code artifacts.",
+  "description": "Comrade Agency — local AI desktop chat powered by Comrade Ship, with MCP connections and single-file code artifacts.",
   "main": "src/main/main.js",
   "author": {
     "name": "Comrade Agency",
@@ -11,12 +11,12 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "start": "electron .",
+    "start": "node scripts/build-comrade-ship.js && electron .",
     "test": "node --test tests/*.test.js",
     "engines-check": "node -p process.versions",
     "icons": "electron scripts/make-icons.js && node scripts/make-ico.js",
-    "dist:mac": "npm run icons && electron-builder --mac --arm64 --x64 --publish never",
-    "dist:win": "npm run icons && electron-builder --win --x64 --publish never",
+    "dist:mac": "node scripts/build-comrade-ship.js --release --target mac-arm64 && node scripts/build-comrade-ship.js --release --target mac-x64 && npm run icons && electron-builder --mac --arm64 --x64 --publish never",
+    "dist:win": "node scripts/build-comrade-ship.js --release --target win32-x64 && npm run icons && electron-builder --win --x64 --publish never",
     "dist": "npm run dist:mac && npm run dist:win"
   },
   "dependencies": {
@@ -42,6 +42,13 @@
       "README.md",
       "docs/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "comrade-ship/target/bundled",
+        "to": "comrade-ship",
+        "filter": ["comrade-ship-darwin-arm64", "comrade-ship-darwin-x64", "comrade-ship-win32-x64.exe"]
+      }
     ],
     "asar": true,
     "electronLanguages": [

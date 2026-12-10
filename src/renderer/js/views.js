@@ -10,6 +10,7 @@
   const V = {};
   let composerChatId = null;
   let composerFiles = [];
+  let allowJavascriptRun = false;
 
   /* ================================================================== *
    * Shared bits
@@ -88,7 +89,7 @@
           const unreadDot = window.ChatRT.Live.chatId === c.id && S.streaming;
           const snippet = unreadDot
             ? `<span class="thinking-mini">${U.esc(window.ChatRT.Live.thought)}</span>`
-            : U.esc(U.truncate(last ? last.text : window.I18n.t('No messages'), 46)) || window.I18n.t('No messages');
+            : U.esc(U.truncate(last ? U.stripThink(last.text) : window.I18n.t('No messages'), 46)) || window.I18n.t('No messages');
           return `<button class="chat-item ${c.id === chat?.id ? 'active' : ''}" data-chat="${c.id}">
             <span class="avatar-wrap">${V.avatarHTML(agent, 'sm')}<span class="presence ${agent ? 'on' : 'off'}"></span></span>
             <span class="chat-item-body">
@@ -103,9 +104,10 @@
         })
         .join('')}</div>`;
     }
-    U.qs('#providers-count').textContent = S.data.providers.length ? `${S.data.providers.length}` : '';
+    const hasLocalModel = Boolean(S.data.comradeShip?.modelPath || S.data.agents.some((agent) => agent.modelPath));
+    U.qs('#providers-count').textContent = hasLocalModel ? 'local' : '';
     U.qs('#connections-count').textContent = S.data.connections.length ? `${S.data.connections.length}` : '';
-    U.qs('#btn-sidebar-providers').classList.toggle('has-badge', !S.data.providers.length);
+    U.qs('#btn-sidebar-providers').classList.toggle('has-badge', !hasLocalModel);
     U.qs('#btn-sidebar-connections').classList.toggle('has-badge', false);
   };
 
@@ -181,7 +183,7 @@
 
   function reasoningHTML(m, live) {
     if (!S.data.ui.showThinking) return '';
-    const reasoning = live ? window.ChatRT.Live.reasoning : m.reasoning;
+    const reasoning = U.stripThink(live ? window.ChatRT.Live.reasoning : m.reasoning);
     if (!reasoning || !reasoning.trim()) return '';
     return `<details class="reasoning ${live ? 'live' : ''}" ${live ? 'open' : ''}>
       <summary><span class="reasoning-label">REASONING</span><span class="reasoning-hint">${live ? 'live' : `${reasoning.split(/\s+/).length} words`}</span></summary>
@@ -205,6 +207,7 @@
     const agent = S.agent(m.authorId) || S.agent(chat.agentId);
     const streaming = m.status === 'streaming';
     const text = live ? window.ChatRT.Live.text : m.text;
+    const visibleText = U.stripThink(text);
     const isError = m.status === 'error' || m.status === 'stopped';
     const cls = `msg assistant ${grouped ? 'grouped' : ''} ${live ? 'live' : ''} ${isError ? 'error' : ''}`;
     return `<div class="${cls}" data-msg="${m.id}">
@@ -217,8 +220,8 @@
         </div>`}
         ${reasoningHTML(m, live)}
         ${live ? V.liveToolRuns() : (m.toolRuns || []).map(toolRunHTML).join('')}
-        ${text ? `<div class="msg-text ${streaming ? 'streaming' : ''}">${U.md(stripFencesWhileStreaming(text, streaming))}${streaming ? '<span class="caret"></span>' : ''}</div>` : ''}
-        ${live && !text ? V.thinkingHTML() : ''}
+        ${visibleText ? `<div class="msg-text ${streaming ? 'streaming' : ''}">${U.md(stripFencesWhileStreaming(visibleText, streaming))}${streaming ? '<span class="caret"></span>' : ''}</div>` : ''}
+        ${live && !visibleText ? V.thinkingHTML() : ''}
         ${!live && (m.artifacts || []).length ? `<div class="artifact-cards">${m.artifacts.map(artifactCardHTML).join('')}</div>` : ''}
         ${!live && !isError ? `<div class="msg-actions">
             <button class="mini-btn" data-copy-msg="${m.id}" title="Copy">Copy</button>
@@ -281,8 +284,12 @@
     const L = window.ChatRT.Live;
     const label =
       L.phase === 'tools' || L.phase === 'reading' ? L.thought || Thoughts.next('chat') : L.thought || Thoughts.next('chat');
+    const progress = L.phase === 'thinking' && L.step && L.total
+      ? `<span class="thinking-progress">${L.step}/${L.total}</span>`
+      : '';
     return `<div class="thinking" id="thinking">
       <span class="thinking-agent">${U.esc(S.agent(S.data.activeAgentId)?.name || 'Agent')}</span>
+      ${progress}
       <span class="thinking-label" id="thinking-label">${U.esc(label)}</span>
       <span class="thinking-dots"><i></i><i></i><i></i></span>
     </div>`;
@@ -317,7 +324,7 @@
         ${V.avatarHTML(agent, 'md')}
         <div class="chat-head-titles">
           <div class="chat-head-name">${U.esc(agent.name)}</div>
-          <div class="chat-head-sub">${U.esc(S.modelLabel(agent))} · <span class="muted">${U.esc(V.providerName(agent.providerId))}</span>${S.agentConnections(agent).length ? ` · <span class="conn-badge">${S.agentConnections(agent).length} connection${S.agentConnections(agent).length > 1 ? 's' : ''}</span>` : ''}</div>
+          <div class="chat-head-sub">${U.esc(S.modelLabel(agent))} · Comrade Ship${S.agentConnections(agent).length ? ` · <span class="conn-badge">${S.agentConnections(agent).length} connection${S.agentConnections(agent).length > 1 ? 's' : ''}</span>` : ''}</div>
         </div>
       </div>
       <div class="chat-head-actions">
@@ -400,25 +407,42 @@
       V.renderChat();
       return;
     }
-    const textEl = liveEl.querySelector('.msg-text') || null;
+    let textEl = liveEl.querySelector('.msg-text') || null;
     const thinking = U.qs('#thinking');
-    if (L.text) {
+    const visibleText = U.stripThink(L.text);
+    if (visibleText) {
       if (!textEl) {
         V.renderChat();
         return;
       }
-      textEl.innerHTML = `${U.md(stripFencesWhileStreaming(L.text, true))}<span class="caret"></span>`;
+      textEl.innerHTML = `${U.md(stripFencesWhileStreaming(visibleText, true))}<span class="caret"></span>`;
       if (thinking) thinking.remove();
-    }
-    if (!L.text && !liveEl.querySelector('#thinking')) {
-      V.renderChat();
-      return;
+    } else {
+      textEl?.remove();
+      textEl = null;
+      if (!liveEl.querySelector('#thinking')) {
+        V.renderChat();
+        return;
+      }
     }
     const reasoning = liveEl.querySelector('.reasoning-body');
-    if (reasoning && L.reasoning) reasoning.textContent = L.reasoning;
-    else if (L.reasoning && !reasoning) V.renderChat();
+    const visibleReasoning = U.stripThink(L.reasoning);
+    if (reasoning && visibleReasoning) reasoning.textContent = visibleReasoning;
+    else if (visibleReasoning && !reasoning) V.renderChat();
     const label = U.qs('#thinking-label');
-    if (label && Date.now() - L.lastTick < 2600) {
+    if (L.phase === 'thinking' && L.step && L.total) {
+      const thinking = U.qs('#thinking');
+      let progress = thinking?.querySelector('.thinking-progress');
+      if (thinking && !progress) {
+        progress = document.createElement('span');
+        progress.className = 'thinking-progress';
+        thinking.insertBefore(progress, label);
+      }
+      if (progress) progress.textContent = `${L.step}/${L.total}`;
+    }
+    if (L.phase === 'thinking' || L.phase === 'tools') {
+      if (label) label.textContent = L.thought;
+    } else if (label && Date.now() - L.lastTick < 2600) {
       // still "fresh": keep the current caption
     } else if (label) {
       L.thought = Thoughts.next(L.codeSeen ? 'code' : L.phase === 'tools' ? 'chat' : 'chat');
@@ -433,6 +457,7 @@
   setInterval(() => {
     if (!document.body.contains(U.qs('#thinking-label'))) return;
     const L = window.ChatRT.Live;
+    if (L.phase === 'thinking' || L.phase === 'tools') return;
     if (Date.now() - (L.lastTick || 0) < 2600) return;
     L.thought = Thoughts.next(L.codeSeen ? 'code' : 'chat');
     L.lastTick = Date.now();
@@ -456,7 +481,7 @@
       if (copyMsg) {
         const chat = S.chat(S.data.activeChatId);
         const m = chat && chat.messages.find((x) => x.id === copyMsg.dataset.copyMsg);
-        if (m) U.clipboard(m.text).then(() => window.TOAST('Reply copied'));
+        if (m) U.clipboard(U.stripThink(m.text)).then(() => window.TOAST('Reply copied'));
         return;
       }
       if (e.target.closest('[data-regen]')) {
@@ -512,6 +537,7 @@
     }
     pane.classList.remove('hidden');
     U.qsa('.tab', pane).forEach((t) => t.classList.toggle('active', t.dataset.artifactTab === S.artifact.tab));
+    U.qs('#artifact-run').classList.toggle('hidden', art.mode !== 'html' && art.lang !== 'js');
     const agent = S.agent(art.agentId);
     U.qs('#artifact-meta').innerHTML = `
       <div class="am-title">${U.esc(art.name)}</div>
@@ -520,29 +546,19 @@
         ${agent ? `<span class="chip">by ${U.esc(agent.name)}</span>` : ''}</div>`;
 
     const body = U.qs('#artifact-body');
-    if (S.artifact.tab === 'preview' && art.mode === 'html') {
-      const key = `${art.id}`;
+    if (S.artifact.tab === 'preview' && (art.mode === 'html' || art.lang === 'js')) {
+      const key = `${art.id}:${art.mode}`;
+      if (art.lang === 'js' && !allowJavascriptRun) {
+        body.dataset.previewKey = `blocked:${key}`;
+        body.innerHTML = `<div class="plain-note">${window.I18n.t('Select Run to execute JavaScript in a sandbox.')}</div>`;
+        return;
+      }
       if (body.dataset.previewKey === key) return;
       body.dataset.previewKey = key;
-      const existingFrame = body.querySelector('iframe');
-      const doc = art.code;
-      if (existingFrame) {
-        existingFrame.srcdoc = doc;
-      } else {
-        body.innerHTML = '<iframe class="artifact-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-same-origin"></iframe>';
-        const frame = body.querySelector('iframe');
-        frame.addEventListener('load', () => {
-          const w = frame.contentWindow;
-          if (!w) return;
-          w.addEventListener('keydown', (e2) => {
-            if (e2.key === 'Enter' || e2.key === ' ') {
-              const el = w.document.activeElement;
-              if (el && el.tagName === 'BUTTON') el.click();
-            }
-          });
-        });
-        frame.srcdoc = doc;
-      }
+      const doc = art.mode === 'html' ? art.code : javascriptPreview(art.code);
+      body.innerHTML = '<iframe class="artifact-frame" sandbox="allow-scripts"></iframe>';
+      body.querySelector('iframe').srcdoc = doc;
+      allowJavascriptRun = false;
       return;
     }
     if (S.artifact.tab === 'preview' && art.mode === 'markdown') {
@@ -556,11 +572,19 @@
       : `<div class="artifact-code">${codeView(art)}</div>`;
   };
 
+  function javascriptPreview(code) {
+    const source = String(code || '').replace(/<\/script/gi, '<\\/script');
+    return '<!doctype html><meta charset="utf-8"><style>body{font:13px system-ui;margin:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><pre id="output"></pre><script>' +
+      'const output=document.getElementById("output");const write=(...values)=>{output.textContent+=values.map(String).join(" ")+"\\n";};' +
+      'console.log=console.info=console.warn=console.error=write;try{\n' + source +
+      '\n}catch(error){write(error.stack||error)}<\/script>';
+  }
+
   function codeView(art) {
     const lines = art.code.split('\n');
     return `<div class="code-view"><div class="gutter">${lines
       .map((_, i) => `<span>${i + 1}</span>`)
-      .join('')}</div><pre class="code-source"><code>${U.esc(art.code)}</code></pre></div>`;
+      .join('')}</div><pre class="code-source"><code>${window.Artifact.highlight(art.code, art.lang)}</code></pre></div>`;
   }
 
   V.bindArtifact = () => {
@@ -575,6 +599,21 @@
         S.artifact.open = false;
         V.renderArtifactPane();
         V.renderChat();
+        return;
+      }
+      if (e.target.closest('#artifact-copy')) {
+        const art = V.currentArtifact();
+        if (!art) return;
+        U.clipboard(art.code).then((ok) => window.TOAST(ok ? 'Copied' : 'Could not copy code', ok ? 'info' : 'error'));
+        return;
+      }
+      if (e.target.closest('#artifact-run')) {
+        const art = V.currentArtifact();
+        if (!art || (art.mode !== 'html' && art.lang !== 'js')) return;
+        allowJavascriptRun = art.lang === 'js';
+        S.artifact.tab = 'preview';
+        U.qs('#artifact-body').dataset.previewKey = '';
+        V.renderArtifactPane();
         return;
       }
       if (e.target.closest('#artifact-save')) {

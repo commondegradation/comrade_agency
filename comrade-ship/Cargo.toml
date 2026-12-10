@@ -1,0 +1,29 @@
+[package]
+name = "comrade-ship"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Embeddable Rust engine for local language models"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "comrade_ship"
+path = "src/lib.rs"
+
+[[bin]]
+name = "comrade-ship"
+path = "src/bin/comrade-ship.rs"
+required-features = ["llama"]
+
+[features]
+default = ["llama"]
+llama = ["dep:encoding_rs", "dep:llama-cpp-2"]
+metal = ["llama", "llama-cpp-2/metal"]
+cuda = ["llama", "llama-cpp-2/cuda"]
+
+[dependencies]
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+encoding_rs = { version = "0.8", optional = true }
+llama-cpp-2 = { version = "0.1.161", optional = true, default-features = false, features = ["openmp"] }

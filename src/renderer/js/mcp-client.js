@@ -223,6 +223,14 @@ for line in sys.stdin:
     {
       type: 'function',
       function: {
+        name: 'list_available_software_harnesses',
+        description: 'List installed CLI-Anything app harnesses available on PATH. This only discovers commands; it does not install or run them.',
+        parameters: { type: 'object', properties: {}, additionalProperties: false }
+      }
+    },
+    {
+      type: 'function',
+      function: {
         name: 'run_terminal_command',
         description: 'Run one shell command on this computer. The user must approve the exact command and working directory before it runs.',
         parameters: {

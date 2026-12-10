@@ -8,6 +8,7 @@ const path = require('path');
 const MAX_COMMAND_LENGTH = 4000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 const COMMAND_TIMEOUT_MS = 120000;
+const MAX_HARNESSES = 100;
 
 const SETTINGS = Object.freeze({
   locale: { type: 'string', values: ['ru', 'en'] },
@@ -18,6 +19,14 @@ const SETTINGS = Object.freeze({
 });
 
 const TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'list_available_software_harnesses',
+      description: 'List installed CLI-Anything app harnesses available on PATH. This only discovers commands; it does not install or run them.',
+      parameters: { type: 'object', properties: {}, additionalProperties: false }
+    }
+  },
   {
     type: 'function',
     function: {
@@ -68,6 +77,47 @@ const TOOLS = [
     }
   }
 ];
+
+function listSoftwareHarnesses(env = process.env, platform = process.platform) {
+  const pathEntries = String(env.PATH || '').split(path.delimiter).filter(Boolean);
+  const extensions = platform === 'win32'
+    ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map((ext) => ext.toLowerCase())
+    : [''];
+  const harnesses = [];
+  const seen = new Set();
+
+  for (const directory of pathEntries) {
+    let entries;
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch (error) {
+      if (['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR'].includes(error.code)) continue;
+      throw error;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (!entry.isFile() || !/^cli-anything-/i.test(entry.name)) continue;
+      const extension = path.extname(entry.name).toLowerCase();
+      if (!extensions.includes('') && !extensions.includes(extension)) continue;
+      const command = platform === 'win32' ? entry.name.replace(/\.(com|exe|bat|cmd)$/i, '') : entry.name;
+      const key = command.toLowerCase();
+      if (seen.has(key)) continue;
+      const commandPath = path.join(directory, entry.name);
+      if (platform !== 'win32') {
+        try {
+          fs.accessSync(commandPath, fs.constants.X_OK);
+        } catch (error) {
+          if (['EACCES', 'EPERM'].includes(error.code)) continue;
+          throw error;
+        }
+      }
+      seen.add(key);
+      harnesses.push({ command, path: commandPath });
+      if (harnesses.length >= MAX_HARNESSES) return harnesses;
+    }
+  }
+  return harnesses.sort((a, b) => a.command.localeCompare(b.command));
+}
 
 function validateTerminalRequest(command, cwd) {
   if (typeof command !== 'string' || !command.trim() || command.length > MAX_COMMAND_LENGTH || command.includes('\0')) {
@@ -194,6 +244,8 @@ module.exports = {
   MAX_COMMAND_LENGTH,
   MAX_OUTPUT_BYTES,
   COMMAND_TIMEOUT_MS,
+  MAX_HARNESSES,
+  listSoftwareHarnesses,
   validateTerminalRequest,
   validateSettingsPatch,
   currentSettings,

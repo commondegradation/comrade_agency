@@ -4,6 +4,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const reminders = require('./reminders');
+const topicBank = require('./topic-bank');
 
 const SCHEMA_VERSION = 1;
 
@@ -21,6 +22,17 @@ const defaults = () => ({
   connections: [],
   activeAgentId: null,
   activeChatId: null,
+  comradeShip: {
+    modelPath: '',
+    modelLibrary: [],
+    contextSize: 4096,
+    gpuLayers: process.platform === 'darwin' && process.arch === 'arm64' ? 999 : 0,
+    maxTokens: 768,
+    style: 'friendly, conversational, supportive, and direct',
+    expertReview: true,
+    memoryEnabled: true,
+    topicBank: []
+  },
   settings: {
     density: 'cozy',
     showThinking: true,
@@ -47,6 +59,25 @@ function normalize(raw) {
   })) : [];
   data.reminders = reminders.normalize(data.reminders);
   data.connections = Array.isArray(data.connections) ? data.connections : [];
+  data.comradeShip = Object.assign(defaults().comradeShip, data.comradeShip || {});
+  data.comradeShip.topicBank = topicBank.normalizeBank(data.comradeShip.topicBank);
+  const modelLibrary = [];
+  const addModel = (modelPath, name = '') => {
+    if (typeof modelPath !== 'string') return;
+    const model = modelPath.trim().slice(0, 4096);
+    if (!model || modelLibrary.some((entry) => entry.path === model)) return;
+    const filename = model.split(/[\\/]/).pop().replace(/\.gguf$/i, '');
+    modelLibrary.push({
+      path: model,
+      name: (typeof name === 'string' && name.trim() ? name.trim() : filename).slice(0, 160)
+    });
+  };
+  for (const model of Array.isArray(data.comradeShip.modelLibrary) ? data.comradeShip.modelLibrary.slice(-100) : []) {
+    if (model && typeof model === 'object') addModel(model.path, model.name);
+  }
+  addModel(data.comradeShip.modelPath);
+  for (const agent of data.agents) addModel(agent?.modelPath);
+  data.comradeShip.modelLibrary = modelLibrary.slice(-100);
   data.settings = Object.assign(defaults().settings, data.settings || {});
 
   // Drop references to entities that no longer exist.
@@ -54,6 +85,7 @@ function normalize(raw) {
   const providerIds = new Set(data.providers.map((p) => p.id));
   const projectIds = new Set(data.projects.map((project) => project.id));
   for (const agent of data.agents) {
+    agent.modelPath = typeof agent.modelPath === 'string' ? agent.modelPath.trim().slice(0, 4096) : '';
     if (!providerIds.has(agent.providerId)) {
       const p = data.providers[0];
       agent.providerId = p ? p.id : null;

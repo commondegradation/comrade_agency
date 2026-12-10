@@ -169,20 +169,20 @@
       <div class="setup-hero">
         <img class="setup-logo" src="assets/logo.svg" alt="Comrade Agency" />
         <h1>Comrade Agency</h1>
-        <p class="tagline">Agents that ship code. Bring your own models, hand out connections, and every reply that contains code becomes one runnable artifact.</p>
+        <p class="tagline">Local-first AI agents powered by Comrade Ship. Your GGUF model and conversations stay on this machine.</p>
       </div>
       <div class="setup-steps">
         <div class="step-card">
           <span class="step-num">01</span>
-          <h3>Add a provider</h3>
-          <p>Any OpenAI-compatible endpoint: a display name, an API key and one or more models.</p>
-          <button class="btn primary" data-action="setup-providers">Add provider</button>
+          <h3>Choose a local model</h3>
+          <p>Load a GGUF model. Inference runs locally through Comrade Ship; no cloud model API is used.</p>
+          <button class="btn primary" data-action="setup-engine">${S.data.comradeShip?.modelPath ? 'Change model' : 'Choose GGUF model'}</button>
         </div>
         <div class="step-card">
           <span class="step-num">02</span>
           <h3>Create an agent</h3>
-          <p>Name, avatar from the cat pack, a system prompt, and the model it thinks with.</p>
-          <button class="btn ghost" data-action="setup-agent" ${S.data.providers.length ? '' : 'disabled'}>New Agent</button>
+          <p>Name, avatar, communication instructions, and optional local tools.</p>
+          <button class="btn ghost" data-action="setup-agent">New Agent</button>
         </div>
         <div class="step-card">
           <span class="step-num">03</span>
@@ -193,46 +193,118 @@
       </div>
       <p class="setup-foot">v${U.esc(window.APP_VERSION || '1.0.0')} · ${window.S.data.ui.locale === 'en' ? 'your keys stay on this machine' : 'ключи остаются на этом компьютере'}</p>
     </div>`;
-    el.querySelector('[data-action="setup-providers"]').onclick = () => window.App.openProviderEditor(null);
+    el.querySelector('[data-action="setup-engine"]').onclick = () => S.openRoute('providers');
     el.querySelector('[data-action="setup-agent"]').onclick = () => window.App.openAgentEditor(null);
     el.querySelector('[data-action="setup-connections"]').onclick = () => window.App.openConnectionsCatalog();
   };
 
   /* ================================================================== *
-   * Providers
+   * Comrade Ship engine
    * ================================================================== */
   V.renderProviders = () => {
     const el = U.qs('#chat-view');
-    const rows = S.data.providers.map((p) => `
-      <div class="list-row" data-provider="${p.id}">
-        <div class="list-main">
-          <div class="list-title">${U.esc(p.name)}</div>
-          <div class="list-sub">${U.esc(p.baseUrl || 'no base URL')} · ${(p.models || []).length} model${(p.models || []).length === 1 ? '' : 's'} · key ${p.apiKey ? `••••${U.esc(p.apiKey.slice(-4))}` : '<span class="warn">missing</span>'}</div>
-          <div class="model-chips">${(p.models || []).map((m) => `<span class="chip mono">${U.esc(m.name)} <span class="muted">${U.esc(m.id)}</span></span>`).join('') || '<span class="muted">no models yet</span>'}</div>
-        </div>
-        <div class="list-actions">
-          <button class="btn ghost small" data-action="test-provider" data-id="${p.id}">Test</button>
-          <button class="btn ghost small" data-action="edit-provider" data-id="${p.id}">Edit</button>
-          <button class="btn ghost small danger-text" data-action="delete-provider" data-id="${p.id}">Delete</button>
-        </div>
-      </div>`).join('');
-
+    const config = S.data.comradeShip;
+    const english = S.data.ui.locale === 'en';
+    const memories = [...config.topicBank].reverse();
     el.innerHTML = `<div class="page">
       <div class="page-head">
         <div>
-          <h2>Providers</h2>
-          <p class="page-sub">Model endpoints your agents can use. Each provider keeps its own key and model list.</p>
-        </div>
-        <div class="page-actions">
-          <button class="btn primary" data-action="add-provider">+ Add provider</button>
+          <h2>Comrade Ship</h2>
+          <p class="page-sub">${english ? 'Local Rust inference engine. The selected GGUF stays on this device.' : 'Локальный Rust-движок. Выбранная GGUF-модель остаётся на этом устройстве.'}</p>
         </div>
       </div>
-      ${S.data.providers.length ? `<div class="list">${rows}</div>` : `<div class="blank-state">
-        <h3>No providers yet</h3>
-        <p>Start with a preset or point at your own OpenAI-compatible server.</p>
-        <button class="btn primary" data-action="add-provider">+ Add provider</button>
-      </div>`}
+      <div class="settings-block">
+        <h4>${english ? 'Local model' : 'Локальная модель'}</h4>
+        <p class="muted small">${config.modelPath ? U.esc(config.modelPath) : (english ? 'No model selected. Choose a .gguf file to start.' : 'Модель не выбрана. Выберите файл .gguf.')}</p>
+        <div class="row-actions">
+          <button class="btn primary" id="engine-pick">${english ? 'Choose GGUF model' : 'Выбрать GGUF-модель'}</button>
+          ${config.modelPath ? `<button class="btn ghost" id="engine-clear">${english ? 'Remove model' : 'Убрать модель'}</button>` : ''}
+        </div>
+        <div class="field-row-2">
+          <label class="field"><span class="field-label">${english ? 'Context size' : 'Размер контекста'}</span><input class="input mono" id="engine-context" type="number" min="256" max="131072" step="256" value="${config.contextSize}" /></label>
+          <label class="field"><span class="field-label">${english ? 'GPU layers (0 = CPU)' : 'Слои GPU (0 = CPU)'}</span><input class="input mono" id="engine-gpu" type="number" min="0" max="999" value="${config.gpuLayers}" /></label>
+        </div>
+        <label class="field"><span class="field-label">${english ? 'Maximum output tokens' : 'Максимум токенов ответа'}</span>
+          <input class="input mono" id="engine-max-tokens" type="number" min="1" max="${Math.max(1, config.contextSize - 1)}" value="${config.maxTokens}" /></label>
+        <label class="field"><span class="field-label">${english ? 'Communication style' : 'Стиль общения'}</span>
+          <textarea class="input" id="engine-style" rows="2" maxlength="500">${U.esc(config.style)}</textarea>
+          <span class="field-hint">${english ? 'Friendly, conversational, supportive. Adjust this to your preference.' : 'Дружелюбный, товарищеский, поддерживающий. Настройте под себя.'}</span></label>
+        <label class="row-toggle"><span>${english ? 'Expert and judge review (3 experts + final judge)' : 'Проверка экспертами и судьёй (3 эксперта + итоговый судья)'}</span>
+          <label class="switch"><input type="checkbox" id="engine-review" ${config.expertReview ? 'checked' : ''}/><span></span></label></label>
+        <p class="field-hint">${english ? 'Uses five local generation passes per answer and may take longer.' : 'На каждый ответ выполняется пять локальных проходов; это может занять больше времени.'}</p>
+        <label class="row-toggle"><span>${english ? 'Learn a private topic bank from your messages' : 'Вести личный справочник тем по вашим сообщениям'}</span>
+          <label class="switch"><input type="checkbox" id="engine-memory" ${config.memoryEnabled ? 'checked' : ''}/><span></span></label></label>
+        <p class="field-hint">${english ? 'Only your messages are saved as short, searchable topic notes; assistant claims are not added as facts. Notes are stored locally.' : 'В справочник попадают только короткие заметки по вашим сообщениям, не утверждения ассистента. Хранится локально.'}</p>
+      </div>
+      <div class="settings-block">
+        <div class="modal-section-head"><h4>${english ? 'Topic bank' : 'Справочник тем'} · ${memories.length}</h4>
+          ${memories.length ? `<button class="btn ghost small danger-text" id="engine-clear-memory">${english ? 'Clear all' : 'Очистить всё'}</button>` : ''}</div>
+        ${memories.length ? `<div class="list">${memories.slice(0, 20).map((item, index) => `
+          <div class="list-row"><div class="list-main"><div class="list-title">${U.esc(item.topic)}</div>
+            <div class="list-sub">${U.esc(item.content)}</div></div>
+            <button class="mini-btn danger-text" data-memory-remove="${config.topicBank.length - index - 1}" type="button">×</button></div>`).join('')}</div>` :
+          `<p class="muted small">${english ? 'Relevant topic notes will appear after you chat.' : 'Заметки по темам появятся после общения.'}</p>`}
+      </div>
     </div>`;
+    const persistEngine = () => S.persist();
+    U.qs('#engine-pick').onclick = async () => {
+      try {
+        const modelPath = await window.comrade.engine.pickModel();
+        if (!modelPath) return;
+        config.modelPath = modelPath;
+        await S.persistNow();
+        window.App.refresh();
+      } catch (error) {
+        window.TOAST(error.message, 'error');
+      }
+    };
+    U.qs('#engine-clear')?.addEventListener('click', async () => {
+      config.modelPath = '';
+      await S.persistNow();
+      window.App.refresh();
+    });
+    const numberSetting = (selector, key, min, max, mustBeBelowContext = false) => {
+      const input = U.qs(selector);
+      input.onchange = (event) => {
+        const value = Number(event.target.value);
+        const valid = Number.isInteger(value) && value >= min && value <= max
+          && (!mustBeBelowContext || value < config.contextSize);
+        if (!valid) {
+          window.TOAST(english ? 'Enter a valid integer for this engine setting.' : 'Введите допустимое целое число в настройках движка.', 'error');
+          event.target.value = config[key];
+          return;
+        }
+        config[key] = value;
+        persistEngine();
+      };
+    };
+    numberSetting('#engine-context', 'contextSize', 256, 131072);
+    numberSetting('#engine-gpu', 'gpuLayers', 0, 999);
+    numberSetting('#engine-max-tokens', 'maxTokens', 1, 131071, true);
+    U.qs('#engine-style').onchange = (event) => {
+      config.style = event.target.value.trim();
+      persistEngine();
+    };
+    U.qs('#engine-review').onchange = (event) => {
+      config.expertReview = event.target.checked;
+      persistEngine();
+    };
+    U.qs('#engine-memory').onchange = (event) => {
+      config.memoryEnabled = event.target.checked;
+      persistEngine();
+    };
+    U.qs('#engine-clear-memory')?.addEventListener('click', async () => {
+      config.topicBank = [];
+      await S.persistNow();
+      V.renderProviders();
+    });
+    U.qsa('[data-memory-remove]').forEach((button) => {
+      button.onclick = async () => {
+        config.topicBank.splice(Number(button.dataset.memoryRemove), 1);
+        await S.persistNow();
+        V.renderProviders();
+      };
+    });
   };
 
   V.renderArtifactLibrary = () => {
@@ -265,12 +337,12 @@
       <div class="page-head">
         <div>
           <h2>${window.I18n.t('Artifact library')}</h2>
-          <p class="page-sub">${window.I18n.t('Generated files and saved responses from all chats.')}</p>
+          <p class="page-sub">${window.I18n.t('Generated code files from all chats.')}</p>
         </div>
       </div>
       ${entries.length ? `<div class="artifact-library-list">${rows}</div>` : `<div class="blank-state">
         <h3>${window.I18n.t('No artifacts yet.')}</h3>
-        <p>${window.I18n.t('Code and regular replies are collected here and can be downloaded.')}</p>
+        <p>${window.I18n.t('Only replies containing code are collected here.')}</p>
       </div>`}
     </div>`;
   };
@@ -331,6 +403,18 @@
   V.renderSettings = () => {
     const el = U.qs('#chat-view');
     const s = S.data.ui;
+    const wallpaper = s.chatWallpaper;
+    const filterSettings = (theme, label) => {
+      const values = wallpaper[theme];
+      return `<div class="wallpaper-theme">
+        <div class="wallpaper-theme-head"><h5>${label}</h5><button class="btn ghost small" type="button" data-wallpaper-reset="${theme}">Reset filters</button></div>
+        ${[['dim', 'Dim wallpaper', '%', 80], ['noise', 'Grain', '%', 50], ['blur', 'Blur', 'px', 12]].map(([key, title, unit, max]) => `
+          <label class="wallpaper-filter">
+            <span>${title}<output data-wallpaper-value="${theme}:${key}">${values[key]}${unit}</output></span>
+            <input type="range" min="0" max="${max}" step="1" value="${values[key]}" data-wallpaper-filter="${theme}:${key}" aria-label="${title} — ${label}" />
+          </label>`).join('')}
+      </div>`;
+    };
     el.innerHTML = `<div class="page narrow">
       <div class="page-head"><div><h2>Settings</h2><p class="page-sub">Everything is stored locally on this machine.</p></div></div>
       <div class="settings-block">
@@ -345,9 +429,25 @@
         <label class="row-toggle"><span>Sidebar width</span>
           <input type="range" id="set-sidebar" min="240" max="420" value="${s.sidebarWidth}" /></label>
       </div>
+      <div class="settings-block wallpaper-settings">
+        <h4>Chat wallpaper</h4>
+        <p class="muted small">Choose an image stored on this device. Theme filters are adjusted independently.</p>
+        <div class="wallpaper-picker">
+          <img id="wallpaper-preview" class="wallpaper-preview${wallpaper.image ? '' : ' hidden'}" src="${wallpaper.image ? U.esc(wallpaper.image) : ''}" alt="Chat wallpaper preview" />
+          <span id="wallpaper-empty" class="muted small"${wallpaper.image ? ' hidden' : ''}>No wallpaper selected</span>
+          <div class="row-actions">
+            <button class="btn ghost small" type="button" id="wallpaper-choose">Choose image</button>
+            <button class="btn ghost small" type="button" id="wallpaper-remove"${wallpaper.image ? '' : ' hidden'}>Remove</button>
+            <input id="wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          </div>
+        </div>
+        <p class="muted small">PNG, JPEG, WebP or GIF · 5 MB maximum. The image stays on this device.</p>
+        ${filterSettings('light', 'Light theme')}
+        ${filterSettings('dark', 'Dark theme')}
+      </div>
       <div class="settings-block">
         <h4>Data</h4>
-        <p class="muted small">Providers, agents, chats, reminders and connections live in a single JSON file.</p>
+        <p class="muted small">Local engine settings, agents, chats, reminders, projects and connections live in a single JSON file.</p>
         <div class="row-actions">
           <button class="btn ghost" data-action="reveal-store">Show data file</button>
           <button class="btn ghost" data-action="export-store">Export JSON</button>
@@ -361,7 +461,7 @@
       </div>
       <div class="settings-block danger-zone">
         <h4>Reset</h4>
-        <p class="muted small">Deletes every provider, agent, chat, connection and reminder from this machine.</p>
+        <p class="muted small">Deletes the local model settings, topic bank, agents, chats, projects, connections and reminders from this machine.</p>
         <button class="btn danger" data-action="reset-all">Delete all data</button>
       </div>
     </div>`;
@@ -393,6 +493,76 @@
       set('sidebarWidth', Number(e.target.value));
       window.App.applySidebarWidth();
     };
+
+    const updateWallpaperPreview = () => {
+      const hasImage = Boolean(wallpaper.image);
+      const preview = U.qs('#wallpaper-preview');
+      preview.classList.toggle('hidden', !hasImage);
+      preview.src = hasImage ? wallpaper.image : '';
+      U.qs('#wallpaper-empty').hidden = hasImage;
+      U.qs('#wallpaper-remove').hidden = !hasImage;
+      window.App.applyChatWallpaper();
+    };
+    U.qs('#wallpaper-choose').onclick = () => U.qs('#wallpaper-file').click();
+    U.qs('#wallpaper-file').onchange = (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!/^image\/(?:png|jpeg|webp|gif)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
+        window.TOAST(S.data.ui.locale === 'en'
+          ? 'Choose a PNG, JPEG, WebP or GIF image up to 5 MB.'
+          : 'Выберите изображение PNG, JPEG, WebP или GIF размером до 5 МБ.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => window.TOAST(S.data.ui.locale === 'en'
+        ? 'Could not read the selected image.'
+        : 'Не удалось прочитать выбранное изображение.', 'error');
+      reader.onload = () => {
+        if (typeof reader.result !== 'string'
+          || reader.result.length > 7000000
+          || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(reader.result)) {
+          window.TOAST(S.data.ui.locale === 'en'
+            ? 'The selected file is not a supported image.'
+            : 'Выбранный файл не является изображением поддерживаемого типа.', 'error');
+          return;
+        }
+        wallpaper.image = reader.result;
+        S.persist();
+        updateWallpaperPreview();
+      };
+      reader.readAsDataURL(file);
+    };
+    U.qs('#wallpaper-remove').onclick = () => {
+      wallpaper.image = '';
+      S.persist();
+      updateWallpaperPreview();
+    };
+    U.qsa('[data-wallpaper-filter]').forEach((input) => {
+      input.oninput = () => {
+        const [theme, key] = input.dataset.wallpaperFilter.split(':');
+        const value = Number(input.value);
+        wallpaper[theme][key] = value;
+        U.qs(`[data-wallpaper-value="${theme}:${key}"]`).textContent = `${value}${key === 'blur' ? 'px' : '%'}`;
+        S.persist();
+        window.App.applyChatWallpaper();
+      };
+    });
+    U.qsa('[data-wallpaper-reset]').forEach((button) => {
+      button.onclick = () => {
+        const defaults = button.dataset.wallpaperReset === 'dark'
+          ? { dim: 32, noise: 8, blur: 0 }
+          : { dim: 12, noise: 8, blur: 0 };
+        Object.assign(wallpaper[button.dataset.wallpaperReset], defaults);
+        U.qsa(`[data-wallpaper-filter^="${button.dataset.wallpaperReset}:"]`).forEach((input) => {
+          const key = input.dataset.wallpaperFilter.split(':')[1];
+          input.value = defaults[key];
+          U.qs(`[data-wallpaper-value="${button.dataset.wallpaperReset}:${key}"]`).textContent = `${defaults[key]}${key === 'blur' ? 'px' : '%'}`;
+        });
+        S.persist();
+        window.App.applyChatWallpaper();
+      };
+    });
   };
 
   window.ViewSetup = V;

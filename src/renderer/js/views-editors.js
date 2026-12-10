@@ -228,12 +228,6 @@
    * ================================================================== */
   V.openAgentEditor = (agentId) => {
     const editing = agentId ? S.agent(agentId) : null;
-    if (!S.data.providers.length) {
-      window.TOAST('Add a provider first — an agent needs a model.', 'error');
-      window.App.openProviderEditor(null);
-      return;
-    }
-    const firstProvider = S.data.providers[0];
     const a = editing
       ? JSON.parse(JSON.stringify(editing))
       : {
@@ -241,14 +235,25 @@
           name: '',
           avatar: V.PRESET_AVATARS[Math.floor(Math.random() * 8)],
           systemPrompt: '',
-          providerId: firstProvider.id,
-          modelId: firstProvider.models[0]?.id || '',
           connectionIds: [],
           webSearch: false,
           computerControl: false,
           temperature: 0.7
         };
     if (!a.connectionIds) a.connectionIds = [];
+    a.modelPath = typeof a.modelPath === 'string' ? a.modelPath : '';
+    const english = S.data.ui.locale === 'en';
+    const draftModels = [];
+    const registerModel = (modelPath, name = '') => {
+      if (typeof modelPath !== 'string' || !modelPath.trim()) return;
+      const path = modelPath.trim();
+      if (draftModels.some((model) => model.path === path)) return;
+      const filename = path.split(/[\\/]/).pop().replace(/\.gguf$/i, '');
+      draftModels.push({ path, name: name || filename });
+    };
+    (S.data.comradeShip?.modelLibrary || []).forEach((model) => registerModel(model.path, model.name));
+    registerModel(S.data.comradeShip?.modelPath);
+    registerModel(a.modelPath);
     S.modal = { kind: 'agent', draft: a };
 
     const body = `
@@ -261,17 +266,19 @@
         </div>
         <div class="agent-fields">
           ${fieldRow('Agent name', `<input class="input big" id="ag-name" value="${U.esc(a.name)}" placeholder="e.g. Archivist" maxlength="48" />`)}
-          <div class="field-row-2">
-            ${fieldRow('Provider', `<select class="input" id="ag-provider">${S.data.providers.map((p) => `<option value="${p.id}" ${p.id === a.providerId ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select>`)}
-            ${fieldRow('Model', `<select class="input" id="ag-model"></select>`)}
-          </div>
           ${fieldRow('System prompt', `<textarea class="input mono" id="ag-prompt" rows="9" placeholder="You are… You do… Tone, rules, what to refuse, how to format code.">${U.esc(a.systemPrompt)}</textarea>`, 'Everything here is prepended to every conversation.')}
+          ${fieldRow(english ? 'Model' : 'Модель', `<div class="agent-model-row">
+            <select class="input" id="ag-model"></select>
+            <button class="btn ghost small" id="ag-add-model" type="button">${english ? 'Add GGUF…' : 'Добавить GGUF…'}</button>
+          </div>`, english
+            ? 'Choose a local model for this agent. Switching models may reload it.'
+            : 'Выберите локальную модель для этого агента. При переключении она может загрузиться заново.')}
           <label class="row-toggle" for="ag-web-search">
             <span><span class="field-label">Internet search (DuckDuckGo)</span><br/><span class="field-hint">Only used when needed; the search query is sent to DuckDuckGo.</span></span>
             <span class="switch"><input type="checkbox" id="ag-web-search" ${a.webSearch === true ? 'checked' : ''}/><span></span></span>
           </label>
           <label class="row-toggle" for="ag-computer-control">
-            <span><span class="field-label">Control this computer</span><br/><span class="field-hint">Enables terminal commands and app settings. You will approve every action in a confirmation dialog.</span></span>
+            <span><span class="field-label">Control this computer</span><br/><span class="field-hint">Enables terminal commands, app settings and discovery of installed CLI-Anything app harnesses. You will approve every command in a confirmation dialog.</span></span>
             <span class="switch"><input type="checkbox" id="ag-computer-control" ${a.computerControl === true ? 'checked' : ''}/><span></span></span>
           </label>
           <div class="modal-section">
@@ -309,17 +316,18 @@
           : U.esc(U.initials(a.name || 'Agent'));
       U.qsa('[data-avatar]', root).forEach((b) => b.classList.toggle('active', b.dataset.avatar === a.avatar));
     };
-    const drawModels = () => {
-      const p = S.provider(U.qs('#ag-provider', root).value);
-      const sel = U.qs('#ag-model', root);
-      sel.innerHTML = (p ? p.models : []).map((m) => `<option value="${U.esc(m.id)}" ${m.id === a.modelId ? 'selected' : ''}>${U.esc(m.name)}</option>`).join('') || '<option value="">— no models —</option>';
-      if (!a.modelId && p && p.models[0]) {
-        a.modelId = p.models[0].id;
-        sel.value = p.models[0].id;
-      }
-    };
     drawPreview();
-    drawModels();
+
+    const renderModelOptions = () => {
+      const select = U.qs('#ag-model', root);
+      const defaultModel = S.data.comradeShip?.modelPath || '';
+      const defaultName = defaultModel.split(/[\\/]/).pop().replace(/\.gguf$/i, '')
+        || (english ? 'not configured' : 'не выбрана');
+      select.innerHTML = `<option value="">${english ? `Default · ${U.esc(defaultName)}` : `По умолчанию · ${U.esc(defaultName)}`}</option>`
+        + draftModels.map((model) => `<option value="${U.esc(model.path)}" title="${U.esc(model.path)}">${U.esc(model.name)}</option>`).join('');
+      select.value = a.modelPath;
+    };
+    renderModelOptions();
 
     U.qs('#ag-name', root).oninput = (e) => {
       a.name = e.target.value;
@@ -328,14 +336,19 @@
     U.qs('#ag-prompt', root).oninput = (e) => {
       a.systemPrompt = e.target.value;
     };
-    U.qs('#ag-provider', root).onchange = (e) => {
-      a.providerId = e.target.value;
-      const p = S.provider(a.providerId);
-      a.modelId = p && p.models[0] ? p.models[0].id : '';
-      drawModels();
-    };
     U.qs('#ag-model', root).onchange = (e) => {
-      a.modelId = e.target.value;
+      a.modelPath = e.target.value;
+    };
+    U.qs('#ag-add-model', root).onclick = async () => {
+      try {
+        const modelPath = await window.comrade.engine.pickModel();
+        if (!modelPath) return;
+        registerModel(modelPath);
+        a.modelPath = modelPath;
+        renderModelOptions();
+      } catch (error) {
+        window.TOAST(error.message, 'error');
+      }
     };
     U.qs('#ag-temp', root).oninput = (e) => {
       a.temperature = Number(e.target.value);
@@ -381,10 +394,11 @@
       a.systemPrompt = U.qs('#ag-prompt', root).value;
       a.webSearch = U.qs('#ag-web-search', root).checked;
       a.computerControl = U.qs('#ag-computer-control', root).checked;
+      a.modelPath = String(a.modelPath || '').trim();
       if (!a.name) return window.TOAST('Give the agent a name', 'error');
-      if (!a.providerId || !a.modelId) return window.TOAST('Pick a provider and a model', 'error');
       const isNew = !editing;
       S.set((data) => {
+        data.comradeShip.modelLibrary = draftModels;
         const i = data.agents.findIndex((x) => x.id === a.id);
         if (i >= 0) data.agents[i] = a;
         else data.agents.push(a);

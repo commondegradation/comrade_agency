@@ -1,8 +1,7 @@
 /* ------------------------------------------------------------------ *
  * Artifact collector
- * All code an agent writes inside fenced blocks becomes ONE artifact
- * (one file). Each assistant message produces a version of the artifact
- * for its chat; HTML documents are merged into a single runnable file.
+ * Fenced code blocks become one code artifact. HTML documents are merged
+ * into a single runnable file.
  * ------------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -18,8 +17,53 @@
     svg: 'svg', xml: 'xml', txt: 'text', text: 'text', diff: 'diff'
   };
 
-  const escapeHtml = (s) =>
-    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const KEYWORDS = new Set((
+    'abstract as async await break case catch class const continue debugger default delete do else ' +
+    'export extends false finally for from function if import in instanceof let new null of return ' +
+    'static super switch this throw true try typeof undefined var void while with yield ' +
+    'and def elif except False None not or pass raise self True ' +
+    'fn impl mut pub use crate mod match enum struct trait where loop move ref type ' +
+    'package func defer go chan select range map interface nil fallthrough ' +
+    'bool boolean byte char double float int long short void public private protected final ' +
+    'implements new null true false this var let const'
+  ).split(/\s+/));
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlight(code, language = '') {
+    const lang = String(language || '').toLowerCase();
+    const source = String(code || '');
+    if (['html', 'htm', 'xml', 'svg', 'jsx', 'tsx'].includes(lang)) {
+      const tags = /<!--[\s\S]*?-->|<\/?[a-z][^>]*>|<!doctype[^>]*>/gi;
+      let cursor = 0;
+      let result = '';
+      source.replace(tags, (token, offset) => {
+        result += `${escapeHtml(source.slice(cursor, offset))}<span class="tok-tag">${escapeHtml(token)}</span>`;
+        cursor = offset + token.length;
+        return token;
+      });
+      return result + escapeHtml(source.slice(cursor));
+    }
+
+    const keywords = lang === 'json'
+      ? new Set(['true', 'false', 'null'])
+      : KEYWORDS;
+    const hashComments = ['python', 'py', 'bash', 'sh', 'yaml', 'yml', 'ruby', 'rb', 'shell'].includes(lang);
+    const sqlComments = lang === 'sql';
+    const tokenPattern = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*|--[^\n]*|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*|./gs;
+    return source.replace(tokenPattern, (token) => {
+      let cls = '';
+      if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) cls = 'tok-string';
+      else if (token.startsWith('/*') || (token.startsWith('//') && !['python', 'py', 'yaml', 'yml', 'ruby', 'rb'].includes(lang)) ||
+        (token.startsWith('#') && hashComments) || (token.startsWith('--') && sqlComments)) cls = 'tok-comment';
+      else if (/^\d/.test(token)) cls = 'tok-number';
+      else if (keywords.has(token)) cls = 'tok-keyword';
+      const escaped = escapeHtml(token);
+      return cls ? `<span class="${cls}">${escaped}</span>` : escaped;
+    });
+  }
 
   /** Extract fenced code blocks from a markdown string. */
   function extractBlocks(markdown) {
@@ -136,28 +180,8 @@ ${js}
    * @returns {null | {code, lang, label, mime, ext, name, html, blocks, mode}}
    */
   function build(markdown, opts = {}) {
-    const source = String(markdown || '');
     const raw = extractBlocks(markdown).filter((b) => b.lang !== 'diff' && !(b.lang === 'text' && b.code.length < 3));
-    if (!raw.length) {
-      const code = source.trim();
-      if (!code) return null;
-      const base = String(opts.name || 'response')
-        .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '-')
-        .replace(/\.[^.]+$/, '')
-        .trim()
-        .slice(0, 100) || 'response';
-      const kind = U.artifactKind('md', code, `${base}.md`);
-      return {
-        code,
-        lang: 'markdown',
-        label: 'Markdown',
-        mime: kind.mime,
-        ext: kind.ext,
-        name: kind.name,
-        mode: 'markdown',
-        blocks: []
-      };
-    }
+    if (!raw.length) return null;
     const blocks = raw.map((b) => ({
       ...b,
       kind: isHtmlBlock(b) ? 'html' : b.lang
@@ -212,5 +236,5 @@ ${js}
     };
   }
 
-  window.Artifact = { build, extractBlocks, composeHtml, escapeHtml };
+  window.Artifact = { build, extractBlocks, composeHtml, escapeHtml, highlight };
 })();

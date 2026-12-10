@@ -20,6 +20,9 @@ test('normalize fills defaults for empty input', () => {
   assert.equal(d.settings.density, 'cozy');
   assert.equal(d.settings.showThinking, true);
   assert.equal(d.settings.sidebarWidth, 300);
+  assert.equal(d.comradeShip.contextSize, 4096);
+  assert.equal(d.comradeShip.expertReview, true);
+  assert.deepEqual(d.comradeShip.topicBank, []);
 });
 
 test('failed atomic write does not replace the in-memory store', () => {
@@ -96,6 +99,38 @@ test('normalize reassigns agents from deleted providers', () => {
   const d = store.normalize(raw);
   assert.equal(d.agents[0].providerId, 'p2');
   assert.equal(d.agents[0].modelId, 'm2');
+});
+
+test('normalize keeps Comrade Ship local engine settings and bounds topic-bank history', () => {
+  const topicBank = Array.from({ length: 205 }, (_, i) => ({ topic: `topic-${i}`, content: `note-${i}` }));
+  const d = store.normalize({
+    comradeShip: { modelPath: '/models/local.gguf', expertReview: false, topicBank }
+  });
+  assert.equal(d.comradeShip.modelPath, '/models/local.gguf');
+  assert.equal(d.comradeShip.expertReview, false);
+  assert.equal(d.comradeShip.topicBank.length, 200);
+  assert.equal(d.comradeShip.topicBank[0].topic, 'topic-5');
+});
+
+test('normalize keeps a deduplicated local model library and agent overrides', () => {
+  const d = store.normalize({
+    agents: [{ id: 'a1', modelPath: '/models/agent.gguf', connectionIds: [] }],
+    comradeShip: {
+      modelPath: '/models/default.gguf',
+      modelLibrary: [
+        { path: '/models/saved.gguf', name: 'Saved model' },
+        { path: '/models/agent.gguf', name: 'Agent model' },
+        { path: '/models/agent.gguf', name: 'Duplicate' }
+      ]
+    }
+  });
+  assert.equal(d.agents[0].modelPath, '/models/agent.gguf');
+  assert.deepEqual(d.comradeShip.modelLibrary.map((model) => model.path), [
+    '/models/saved.gguf',
+    '/models/agent.gguf',
+    '/models/default.gguf'
+  ]);
+  assert.equal(d.comradeShip.modelLibrary[1].name, 'Agent model');
 });
 
 test('normalize removes chats of deleted agents', () => {

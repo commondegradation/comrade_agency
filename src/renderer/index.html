@@ -25,7 +25,7 @@
         </div>
         <div class="titlebar-spacer"></div>
         <nav class="top-nav">
-          <button class="btn ghost small" data-route="providers">Providers</button>
+          <button class="btn ghost small" data-route="providers">Comrade Ship</button>
           <button class="btn ghost small" data-route="connections">Connections</button>
           <button class="btn ghost small" data-route="artifacts">Artifacts</button>
           <button class="btn ghost small" data-route="settings">Settings</button>
@@ -42,12 +42,13 @@
           </div>
           <div id="chat-list" class="chat-list"></div>
           <footer class="sidebar-foot">
-            <button class="btn ghost block" id="btn-sidebar-providers">Providers <span class="muted" id="providers-count"></span></button>
+            <button class="btn ghost block" id="btn-sidebar-providers">Comrade Ship <span class="muted" id="providers-count"></span></button>
             <button class="btn ghost block" id="btn-sidebar-connections">Connections <span class="muted" id="connections-count"></span></button>
           </footer>
         </aside>
         <div class="resizer" id="sidebar-resizer"></div>
         <main class="chat-pane">
+          <div class="chat-wallpaper" id="chat-wallpaper" aria-hidden="true"></div>
           <div id="chat-view" class="chat-view"></div>
           <div id="chat-composer-host" class="composer-host"></div>
         </main>
@@ -58,7 +59,9 @@
               <button class="tab" data-artifact-tab="code">Source</button>
             </div>
             <div class="artifact-actions">
-              <button class="btn ghost small" id="artifact-save" title="Save file">Save</button>
+              <button class="btn ghost small" id="artifact-copy" title="Copy code">Copy</button>
+              <button class="btn ghost small hidden" id="artifact-run" title="Run code">Run</button>
+              <button class="btn ghost small" id="artifact-save" title="Download file">Download</button>
               <button class="btn ghost small icon" id="artifact-close" title="Close panel">✕</button>
             </div>
           </div>

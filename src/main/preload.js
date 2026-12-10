@@ -40,10 +40,12 @@ contextBridge.exposeInMainWorld('comrade', {
   },
 
   ai: {
-    listModels: (options) => ipcRenderer.invoke('ai:listModels', options),
     start: (payload) => ipcRenderer.invoke('ai:start', payload),
     cancel: (id) => ipcRenderer.invoke('ai:cancel', id),
     onChunk: listeners('ai:chunk')
+  },
+  engine: {
+    pickModel: () => ipcRenderer.invoke('engine:pick-model')
   },
 
   mcp: {
@@ -54,6 +56,7 @@ contextBridge.exposeInMainWorld('comrade', {
   },
 
   computerControl: {
+    listSoftwareHarnesses: (agentId) => ipcRenderer.invoke('computer:listHarnesses', { agentId }),
     getSettings: (agentId) => ipcRenderer.invoke('computer:getSettings', { agentId }),
     runTerminal: (agentId, command, cwd) => ipcRenderer.invoke('computer:runTerminal', { agentId, command, cwd }),
     updateSettings: (agentId, settings) => ipcRenderer.invoke('computer:updateSettings', { agentId, settings })

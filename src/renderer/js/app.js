@@ -29,7 +29,7 @@
    * ================================================================== */
   App.refresh = () => {
     const { data } = S;
-    const hasSetup = data.providers.length > 0 && data.agents.length > 0;
+    const hasSetup = Boolean(data.comradeShip?.modelPath || data.agents.some((agent) => agent.modelPath)) && data.agents.length > 0;
     const screenKey = `${S.route}:${S.route === 'chat' ? data.activeChatId || '' : ''}`;
     const initialScreen = lastScreenKey === null && hasSetup;
     const animateScreen = lastScreenKey !== null && screenKey !== lastScreenKey;
@@ -74,6 +74,7 @@
       else if (S.route === 'settings') window.Views.renderSettings();
       window.Views.renderSidebar();
     }
+    App.applyChatWallpaper();
 
     if (animateScreen || initialScreen) {
       const animationClass = animateScreen ? 'screen-enter' : 'initial-enter';
@@ -116,6 +117,33 @@
 
   App.applyTheme = () => {
     document.documentElement.dataset.theme = S.data.ui.theme === 'dark' ? 'dark' : 'light';
+    App.applyChatWallpaper();
+  };
+
+  App.applyChatWallpaper = () => {
+    const pane = U.qs('.chat-pane');
+    const backdrop = U.qs('#chat-wallpaper');
+    if (!pane || !backdrop) return;
+
+    const settings = S.data.ui.chatWallpaper || {};
+    const image = typeof settings.image === 'string'
+      && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(settings.image)
+      ? settings.image
+      : '';
+    const theme = S.data.ui.theme === 'dark' ? 'dark' : 'light';
+    const filters = settings[theme] || {};
+    const dim = Math.min(80, Math.max(0, Number(filters.dim) || 0));
+    const noise = Math.min(50, Math.max(0, Number(filters.noise) || 0));
+    const blur = Math.min(12, Math.max(0, Number(filters.blur) || 0));
+    const enabled = Boolean(image) && S.route === 'chat';
+
+    pane.classList.toggle('wallpaper-active', enabled);
+    backdrop.classList.toggle('visible', enabled);
+    if (!enabled) return;
+
+    backdrop.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, ${dim / 100}), rgba(0, 0, 0, ${dim / 100})), url("${image}")`;
+    backdrop.style.filter = blur ? `blur(${blur}px)` : '';
+    backdrop.style.setProperty('--chat-noise-opacity', String(noise / 100 * 0.35));
   };
 
   /* ================================================================== *
@@ -136,7 +164,7 @@
   };
 
   App.openAgentEditor = (id) => window.Views.openAgentEditor(id);
-  App.openProviderEditor = (id) => window.Views.openProviderEditor(id);
+  App.openProviderEditor = () => S.openRoute('providers');
   App.openConnectionsCatalog = () => window.Views.openConnectionsCatalog();
 
   App.openArtifact = (artifactId) => {
@@ -226,7 +254,7 @@
     showMenu(anchor, [
       { label: 'New chat', run: () => S.newChat(agent.id, { projectId: S.activeChat()?.projectId }) },
       { label: 'Edit agent', run: () => App.openAgentEditor(agent.id) },
-      { label: 'Providers', run: () => S.openRoute('providers') },
+      { label: 'Comrade Ship', run: () => S.openRoute('providers') },
       { label: 'Delete agent', run: () => S.deleteAgent(agent.id), danger: true }
     ]);
   };
@@ -309,16 +337,6 @@
           }
           break;
         }
-        case 'test-provider': {
-          const id = e.target.closest('[data-id]').dataset.id;
-          const btn = e.target.closest('button');
-          btn.textContent = 'Testing…';
-          testProvider(id).then((msg) => {
-            btn.textContent = 'Test';
-            window.TOAST(msg, msg.startsWith('OK') ? 'info' : 'error');
-          });
-          break;
-        }
         case 'catalog':
           App.openConnectionsCatalog();
           break;
@@ -332,7 +350,7 @@
           U.download('comrade-agency-export.json', JSON.stringify(S.data, null, 2), 'application/json');
           break;
         case 'reset-all':
-          if (confirm('Delete every provider, agent, chat, connection and reminder?')) {
+          if (confirm('Delete local model settings, topic bank, agents, chats, projects, connections and reminders?')) {
             localStorage.clear();
             window.comrade.store.set({ providers: [], agents: [], chats: [], reminders: [], connections: [], ui: S.data.ui }).then(() => location.reload());
           }
@@ -432,17 +450,6 @@
     });
 
     S.on('change', () => App.refresh());
-  }
-
-  async function testProvider(id) {
-    const p = S.provider(id);
-    if (!p) return 'Provider missing';
-    try {
-      const models = await window.comrade.ai.listModels({ providerId: id });
-      return `OK — reachable, ${models.length} models available`;
-    } catch (err) {
-      return `Failed: ${err.message}`;
-    }
   }
 
   async function syncConnection(id, btn) {
