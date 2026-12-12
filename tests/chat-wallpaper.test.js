@@ -37,3 +37,16 @@ test('chat wallpaper preferences survive loading and invalid values are bounded'
   assert.equal(restored.ui.chatWallpaper.image, '');
   assert.equal(restored.ui.chatWallpaper.light.dim, 12);
 });
+
+test('chat wallpaper is clipped to the chat pane', () => {
+  const css = fs.readFileSync('src/renderer/css/app.css', 'utf8');
+
+  assert.match(
+    css,
+    /\.chat-pane\s*\{[^}]*overflow:\s*hidden;[^}]*\}/
+  );
+  assert.doesNotMatch(
+    css,
+    /\.chat-wallpaper\s*\{[^}]*transform:\s*scale/
+  );
+});
