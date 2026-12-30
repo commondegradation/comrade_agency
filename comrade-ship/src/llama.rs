@@ -119,7 +119,7 @@ impl LlamaBackendModel {
         &self,
         messages: &[Message],
         max_tokens: usize,
-    ) -> Result<Vec<LlamaToken>, EngineError> {
+    ) -> Result<(Vec<LlamaToken>, usize), EngineError> {
         let context_size = self.context_size as usize;
         if max_tokens >= context_size {
             return Err(EngineError::InvalidRequest(format!(
@@ -130,13 +130,15 @@ impl LlamaBackendModel {
         loop {
             let prompt = self.render_prompt(&prompt_messages)?;
             let tokens = self.model.vocab().tokenize(prompt.as_bytes(), true, true);
-            if tokens.len().saturating_add(max_tokens) <= context_size {
+            if tokens.len() < context_size {
                 if tokens.is_empty() {
                     return Err(EngineError::Backend(
                         "the rendered prompt contains no model tokens".to_owned(),
                     ));
                 }
-                return Ok(tokens);
+                let available_tokens =
+                    available_output_tokens(context_size, tokens.len(), max_tokens);
+                return Ok((tokens, available_tokens));
             }
 
             let last_conversation_message = prompt_messages
@@ -167,7 +169,7 @@ impl InferenceBackend for LlamaBackendModel {
         on_token: &mut dyn FnMut(&str) -> ControlFlow<()>,
     ) -> Result<GenerationStats, EngineError> {
         let started = Instant::now();
-        let prompt_tokens = self.fit_prompt(messages, options.max_tokens)?;
+        let (prompt_tokens, max_tokens) = self.fit_prompt(messages, options.max_tokens)?;
         let prompt_token_count = prompt_tokens.len();
         let context_params = LlamaContextParams::default()
             .with_n_ctx(std::num::NonZeroU32::new(self.context_size))
@@ -211,7 +213,7 @@ impl InferenceBackend for LlamaBackendModel {
         let mut finish_reason = FinishReason::MaxTokens;
         let mut next_position = last_index + 1;
 
-        while generated_tokens < options.max_tokens {
+        while generated_tokens < max_tokens {
             let token = sampler.sample(&context, batch.n_tokens() - 1);
             sampler.accept(token);
             if self.model.vocab().is_eog(token) {
@@ -232,7 +234,7 @@ impl InferenceBackend for LlamaBackendModel {
                 break;
             }
 
-            if generated_tokens < options.max_tokens {
+            if generated_tokens < max_tokens {
                 batch.clear();
                 batch
                     .add(token, next_position, &[0], true)
@@ -258,6 +260,25 @@ impl InferenceBackend for LlamaBackendModel {
             elapsed: started.elapsed(),
             finish_reason,
         })
+    }
+}
+
+fn available_output_tokens(
+    context_size: usize,
+    prompt_tokens: usize,
+    requested_max_tokens: usize,
+) -> usize {
+    requested_max_tokens.min(context_size.saturating_sub(prompt_tokens))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::available_output_tokens;
+
+    #[test]
+    fn generation_budget_uses_remaining_context_without_exceeding_request() {
+        assert_eq!(available_output_tokens(4096, 3000, 4095), 1096);
+        assert_eq!(available_output_tokens(4096, 3000, 512), 512);
     }
 }
 

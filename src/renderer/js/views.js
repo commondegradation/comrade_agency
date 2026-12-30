@@ -335,6 +335,10 @@
     </div>`;
 
     const messages = chat ? chat.messages : [];
+    const workingDirectory = chat?.workingDirectory || '';
+    const workingDirectoryLabel = workingDirectory
+      ? `${window.I18n.t('Working folder')}: ${workingDirectory}`
+      : window.I18n.t('Choose working folder');
     const body = messages.length
       ? messages
           .map((m, index) => {
@@ -357,6 +361,13 @@
     host.innerHTML = `<div class="composer">
         ${S.agentConnections(agent).length ? `<div class="composer-tools">${S.agentConnections(agent).map((c) => `<span class="pill">${U.esc(c.title)}</span>`).join('')}</div>` : ''}
         <div class="composer-files" id="composer-files"></div>
+        ${chat ? `<div class="composer-working-directory">
+          <button class="btn ghost small" data-action="pick-working-directory" title="${U.esc(workingDirectory || window.I18n.t('Choose working folder'))}" ${canSend ? '' : 'disabled'}>
+            <span class="composer-working-directory-label">${U.esc(workingDirectoryLabel)}</span>
+          </button>
+          ${workingDirectory ? `<button class="mini-btn" data-action="clear-working-directory" title="${window.I18n.t('Clear working folder')}" aria-label="${window.I18n.t('Clear working folder')}" ${canSend ? '' : 'disabled'}>×</button>` : ''}
+          ${workingDirectory ? `<span class="composer-working-directory-hint">${window.I18n.t('Terminal commands default to this folder; each command still needs approval.')}</span>` : ''}
+        </div>` : ''}
         <div class="composer-box">
           <textarea id="composer-input" rows="1" placeholder="${window.I18n.ru() ? 'Сообщение для' : 'Message'} ${U.esc(agent.name)}…" ${canSend ? '' : 'disabled'}></textarea>
           <div class="composer-side">
@@ -503,6 +514,25 @@
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'send') window.App.sendFromComposer();
       else if (action === 'stop') window.ChatRT.stop();
+      else if (action === 'pick-working-directory') {
+        const chat = S.chat(S.data.activeChatId);
+        if (!chat) return;
+        try {
+          const directory = await window.comrade.dialog.pickWorkingDirectory(chat.workingDirectory || undefined);
+          if (directory === null) return;
+          chat.workingDirectory = directory;
+          S.persist();
+          window.Views.renderChat();
+        } catch (error) {
+          window.TOAST(error.message || String(error), 'error');
+        }
+      } else if (action === 'clear-working-directory') {
+        const chat = S.chat(S.data.activeChatId);
+        if (!chat) return;
+        chat.workingDirectory = '';
+        S.persist();
+        window.Views.renderChat();
+      }
       else if (action === 'attach') {
         try {
           const files = await window.comrade.files.pickForChat();

@@ -92,6 +92,8 @@ test('expert review uses five local passes and stores only the user message in m
     assert.ok(saved.length > 0);
     assert.ok(saved.every((note) => note.content === 'I prefer concise Python explanations'));
     assert.ok(saved.every((note) => !note.content.includes('final answer')));
+    assert.equal(calls[0].maxTokens, 4095);
+    assert.equal(calls[4].maxTokens, 4095);
   } finally {
     engine.generate = originalGenerate;
   }
@@ -113,8 +115,10 @@ test('an agent-specific GGUF overrides the default model', async () => {
   });
   const originalGenerate = engine.generate;
   let selectedPath = '';
-  engine.generate = async (model) => {
+  let selectedMaxTokens = 0;
+  engine.generate = async (model, request) => {
     selectedPath = model.modelPath;
+    selectedMaxTokens = request.maxTokens;
     return { content: 'hello' };
   };
   try {
@@ -126,6 +130,7 @@ test('an agent-specific GGUF overrides the default model', async () => {
     }, { signal: new AbortController().signal });
     assert.equal(result.content, 'hello');
     assert.equal(selectedPath, '/models/agent.gguf');
+    assert.equal(selectedMaxTokens, 4095);
   } finally {
     engine.generate = originalGenerate;
   }

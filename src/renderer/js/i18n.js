@@ -2,9 +2,8 @@
 (function () {
   'use strict';
   const dictionary = {
-    'Providers':'Поставщики моделей','Comrade Ship':'Comrade Ship','Connections':'Подключения','Settings':'Настройки','New Agent':'Новый агент',
+    'Providers':'Поставщики моделей','Comrade Ship':'Comrade Ship','Model Catalog':'Каталог моделей','Connections':'Подключения','Settings':'Настройки','New Agent':'Новый агент',
     'Local model':'Локальная модель','Context size':'Размер контекста','GPU layers (0 = CPU)':'Слои GPU (0 = CPU)',
-    'Maximum output tokens':'Максимум токенов ответа',
     'Communication style':'Стиль общения','Learn a private topic bank from your messages':'Вести личный справочник тем по вашим сообщениям',
     'Expert and judge review (3 experts + final judge)':'Проверка экспертами и судьёй (3 эксперта + итоговый судья)',
     'Topic bank':'Справочник тем','No model selected. Choose a .gguf file to start.':'Модель не выбрана. Выберите файл .gguf.',
@@ -54,6 +53,7 @@
     'Enables terminal commands, app settings and discovery of installed CLI-Anything app harnesses. You will approve every command in a confirmation dialog.':'Открывает терминал, настройки приложения и поиск установленных CLI-Anything-интеграций. Каждую команду нужно отдельно подтвердить в диалоговом окне.',
     'Show reasoning blocks':'Показывать рассуждения','Open the artifact panel automatically':'Автоматически открывать панель файлов','Sidebar width':'Ширина боковой панели',
     'Dark theme':'Тёмная тема','Collapse sidebar':'Свернуть панель','Expand sidebar':'Развернуть панель',
+    'Color scheme':'Цветовая схема','Paper':'Бумага','Graphite':'Графит','Ocean':'Океан','Forest':'Лес','Plum':'Слива',
     'Chat wallpaper':'Обои чата','Choose an image stored on this device. Theme filters are adjusted independently.':'Выберите изображение с этого устройства. Фильтры настраиваются отдельно для каждой темы.',
     'No wallpaper selected':'Обои не выбраны','Choose image':'Выбрать изображение','PNG, JPEG, WebP or GIF · 5 MB maximum. The image stays on this device.':'PNG, JPEG, WebP или GIF · до 5 МБ. Изображение остаётся на этом устройстве.',
     'Light theme':'Светлая тема','Reset filters':'Сбросить фильтры','Dim wallpaper':'Затемнение','Grain':'Зерно','Blur':'Размытие',
@@ -74,6 +74,8 @@
     'Copy':'Копировать','Copy code':'Копировать код','Run':'Запустить','Run code':'Запустить код','Could not copy code':'Не удалось скопировать код',
     'Retry':'Повторить','Regenerate':'Повторить ответ','No agents yet':'Агентов пока нет','+ New Agent':'+ Новый агент','+ Chat':'+ Чат','New chat':'Новый чат','More':'Ещё',
     'No system prompt.':'Нет системной инструкции.','Stop':'Остановить','Send':'Отправить','Send (Enter)':'Отправить (Enter)',
+    'Working folder':'Рабочая папка','Choose working folder':'Выбрать рабочую папку','Clear working folder':'Убрать рабочую папку',
+    'Terminal commands default to this folder; each command still needs approval.':'Команды терминала будут запускаться в этой папке; каждую команду нужно подтвердить.',
     'Enter to send · Shift+Enter for a new line · code replies become one artifact':'Enter — отправить · Shift+Enter — новая строка · код сохраняется в один файл',
     'REASONING':'РАССУЖДЕНИЯ','live':'сейчас','running':'выполняется','args':'параметры','result':'результат','(waiting)':'(ожидание)','Open':'Открыть',
     'Nothing matches.':'Ничего не найдено.','No agents yet.':'Агентов пока нет.','Hit “+ New Agent”.':'Нажмите «+ Новый агент».',

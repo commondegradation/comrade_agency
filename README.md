@@ -51,12 +51,17 @@ when explicitly enabled and used.
   each and 10 files per project) and included as reference context.
 - **Connections (MCP)** — GitHub, Google Mail, Calendar, Drive, Notion, Linear, Slack
   and any custom server. Remote servers speak Streamable HTTP; local servers are
-  launched over stdio. Tools are namespaced per connection and resolved in the main
-  process.
+  launched over stdio. Agents can use tools in up to eight consecutive rounds,
+  reasoning over each result before deciding whether another call is needed. Tools
+  are namespaced per connection and resolved in the main process.
 - **Artifacts** — fenced code becomes downloadable files; replies without code are saved
   as Markdown. HTML/CSS/JS blocks are merged into one runnable document, previewed in a
   sandboxed frame and switchable to a numbered source view. The artifact library keeps
   every version across chats and can reopen or download each one.
+- **Model catalog** — lists private Comrade model repositories and opens an email inquiry
+  for current quantized releases. It does not collect payments or deliver model files;
+  adapters are not offered. An online checkout and secure delivery require a separately
+  deployed backend and are intentionally not enabled in the desktop app.
 - **Local storage** — everything lives in one JSON file inside the app's `userData`
   directory, written atomically with a rolling backup.
 
@@ -103,12 +108,13 @@ python3 tests/check_assets.py   # renderer paths, reference schema, package deps
 
 ```bash
 npm run icons      # logo.png -> build/icon.icns, build/icon.ico, PNG set
-npm run dist:mac   # dmg + zip for arm64 and x64  -> dist/
+npm run dist:mac   # zip for arm64 and x64 -> dist/
 npm run dist:win   # run on Windows: nsis installer + portable x64 -> dist/
 ```
 
 The build compiles Comrade Ship for each packaged architecture and ships its native
-sidecar next to the app. Cross-architecture macOS builds require both Rust targets
+sidecar next to the app. macOS packages are unsigned ZIPs; the first launch may require
+opening the app from Finder. Cross-architecture macOS builds require both Rust targets
 (`aarch64-apple-darwin` and `x86_64-apple-darwin`). GGUF weights are not bundled;
 choose a model after launch. Fonts are bundled locally.
 

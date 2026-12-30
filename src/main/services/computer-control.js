@@ -36,7 +36,7 @@ const TOOLS = [
         type: 'object',
         properties: {
           command: { type: 'string', description: 'The exact shell command to run (maximum 4000 characters).' },
-          cwd: { type: 'string', description: 'Optional working directory. Defaults to the user home directory.' }
+          cwd: { type: 'string', description: 'Optional working directory override. Defaults to the folder selected for this chat, or the user home directory if none is selected.' }
         },
         required: ['command'],
         additionalProperties: false

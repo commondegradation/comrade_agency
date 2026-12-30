@@ -69,6 +69,7 @@
       artifactPane.classList.add('hidden');
       document.body.classList.remove('artifact-open');
       if (S.route === 'providers') window.Views.renderProviders();
+      else if (S.route === 'models') window.Views.renderModelCatalog();
       else if (S.route === 'connections') window.Views.renderConnections();
       else if (S.route === 'artifacts') window.Views.renderArtifactLibrary();
       else if (S.route === 'settings') window.Views.renderSettings();
@@ -117,6 +118,10 @@
 
   App.applyTheme = () => {
     document.documentElement.dataset.theme = S.data.ui.theme === 'dark' ? 'dark' : 'light';
+    const palettes = ['classic', 'graphite', 'ocean', 'forest', 'plum'];
+    document.documentElement.dataset.palette = palettes.includes(S.data.ui.palette)
+      ? S.data.ui.palette
+      : 'classic';
     App.applyChatWallpaper();
   };
 

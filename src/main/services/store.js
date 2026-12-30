@@ -27,7 +27,6 @@ const defaults = () => ({
     modelLibrary: [],
     contextSize: 4096,
     gpuLayers: process.platform === 'darwin' && process.arch === 'arm64' ? 999 : 0,
-    maxTokens: 768,
     style: 'friendly, conversational, supportive, and direct',
     expertReview: true,
     memoryEnabled: true,
@@ -98,6 +97,9 @@ function normalize(raw) {
   data.chats = data.chats.filter((c) => agentIds.has(c.agentId));
   data.chats.forEach((chat) => {
     if (chat.projectId && !projectIds.has(chat.projectId)) chat.projectId = null;
+    chat.workingDirectory = typeof chat.workingDirectory === 'string' && chat.workingDirectory.length <= 2000
+      ? chat.workingDirectory
+      : '';
   });
   data.connections = data.connections.map((c) => ({
     enabled: true,

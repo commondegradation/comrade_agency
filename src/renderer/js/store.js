@@ -20,6 +20,10 @@
     };
   };
 
+  const normalizePalette = (value) => (
+    ['classic', 'graphite', 'ocean', 'forest', 'plum'].includes(value) ? value : 'classic'
+  );
+
   const normalizeChatWallpaper = (value) => {
     const defaults = {
       image: '',
@@ -54,7 +58,6 @@
       modelLibrary: [],
       contextSize: 4096,
       gpuLayers: 0,
-      maxTokens: 768,
       style: 'friendly, conversational, supportive, and direct',
       expertReview: true,
       memoryEnabled: true,
@@ -68,6 +71,7 @@
       sidebarWidth: 300,
       sidebarCollapsed: false,
       theme: 'light',
+      palette: 'classic',
       chatWallpaper: {
         image: '',
         light: { dim: 12, noise: 8, blur: 0 },
@@ -104,6 +108,7 @@
     const raw = await api.store.get();
     S.data = Object.assign(defaults(), raw || {});
     S.data.ui = Object.assign(defaults().ui, S.data.ui || {});
+    S.data.ui.palette = normalizePalette(S.data.ui.palette);
     S.data.ui.chatWallpaper = normalizeChatWallpaper(S.data.ui.chatWallpaper);
     S.data.comradeShip = Object.assign(defaults().comradeShip, S.data.comradeShip || {});
     S.data.comradeShip.modelLibrary = Array.isArray(S.data.comradeShip.modelLibrary)
@@ -210,6 +215,7 @@
       id: U.uid('chat'),
       agentId,
       projectId: S.project(projectId)?.id || null,
+      workingDirectory: '',
       title: 'New chat',
       createdAt: Date.now(),
       updatedAt: Date.now(),

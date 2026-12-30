@@ -19,7 +19,8 @@ contextBridge.exposeInMainWorld('comrade', {
 
   dialog: {
     image: () => ipcRenderer.invoke('dialog:image'),
-    projectBanner: () => ipcRenderer.invoke('dialog:project-banner')
+    projectBanner: () => ipcRenderer.invoke('dialog:project-banner'),
+    pickWorkingDirectory: (defaultPath) => ipcRenderer.invoke('chat:working-directory:pick', defaultPath)
   },
 
   projects: {

@@ -1,7 +1,7 @@
 {
   "name": "comrade-agency",
   "productName": "Comrade Agency",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Comrade Agency — local AI desktop chat powered by Comrade Ship, with MCP connections and single-file code artifacts.",
   "main": "src/main/main.js",
   "author": {
@@ -15,7 +15,7 @@
     "test": "node --test tests/*.test.js",
     "engines-check": "node -p process.versions",
     "icons": "electron scripts/make-icons.js && node scripts/make-ico.js",
-    "dist:mac": "node scripts/build-comrade-ship.js --release --target mac-arm64 && node scripts/build-comrade-ship.js --release --target mac-x64 && npm run icons && electron-builder --mac --arm64 --x64 --publish never",
+    "dist:mac": "node scripts/build-comrade-ship.js --release --target mac-arm64 && node scripts/build-comrade-ship.js --release --target mac-x64 && npm run icons && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac zip --arm64 --x64 --publish never",
     "dist:win": "node scripts/build-comrade-ship.js --release --target win32-x64 && npm run icons && electron-builder --win --x64 --publish never",
     "dist": "npm run dist:mac && npm run dist:win"
   },
@@ -47,7 +47,11 @@
       {
         "from": "comrade-ship/target/bundled",
         "to": "comrade-ship",
-        "filter": ["comrade-ship-darwin-arm64", "comrade-ship-darwin-x64", "comrade-ship-win32-x64.exe"]
+        "filter": [
+          "comrade-ship-darwin-arm64",
+          "comrade-ship-darwin-x64",
+          "comrade-ship-win32-x64.exe"
+        ]
       }
     ],
     "asar": true,

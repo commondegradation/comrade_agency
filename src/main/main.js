@@ -1,6 +1,7 @@
 'use strict';
 
 const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme, Menu, Notification, Tray, nativeImage, systemPreferences } = require('electron');
+const fs = require('fs');
 const path = require('path');
 
 // The sandboxed environment used for automated checks needs these switches.
@@ -28,6 +29,12 @@ let reminderTimer = null;
 const streams = new Map(); // streamId -> AbortController
 let streamSeq = 0;
 
+function openExternalUrl(url) {
+  if (/^https?:/i.test(url) || /^mailto:comradeai@icloud\.com(?:\?|$)/i.test(url)) {
+    shell.openExternal(url);
+  }
+}
+
 function createWindow() {
   nativeTheme.themeSource = 'light';
   const win = new BrowserWindow({
@@ -35,6 +42,11 @@ function createWindow() {
     height: 860,
     minWidth: 960,
     minHeight: 620,
+    resizable: true,
+    minimizable: true,
+    maximizable: true,
+    fullscreenable: true,
+    closable: true,
     show: false,
     backgroundColor: '#ffffff',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -56,13 +68,13 @@ function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url);
+    openExternalUrl(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('file://')) {
       e.preventDefault();
-      if (/^https?:/i.test(url)) shell.openExternal(url);
+      openExternalUrl(url);
     }
   });
   win.on('closed', () => {
@@ -242,6 +254,23 @@ ipcMain.handle('dialog:project-banner', async () => {
   });
   if (res.canceled || !res.filePaths[0]) return null;
   return require('./services/avatar').bannerFromFile(res.filePaths[0]);
+});
+
+ipcMain.handle('chat:working-directory:pick', async (_e, defaultPath) => {
+  const isEnglish = store.get().ui?.locale === 'en';
+  const options = {
+    title: isEnglish ? 'Choose a working folder' : 'Выберите рабочую папку',
+    properties: ['openDirectory']
+  };
+  if (typeof defaultPath === 'string' && defaultPath.trim()) {
+    try {
+      if (fs.statSync(defaultPath).isDirectory()) options.defaultPath = defaultPath;
+    } catch { /* The previously selected folder may have been moved or deleted. */ }
+  }
+  const res = await dialog.showOpenDialog(mainWindow, options);
+  if (res.canceled || !res.filePaths[0]) return null;
+  if (res.filePaths[0].length > 2000) throw new Error('The selected working folder path is too long.');
+  return res.filePaths[0];
 });
 
 ipcMain.handle('project:files:pick', async () => {

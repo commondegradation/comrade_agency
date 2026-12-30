@@ -55,6 +55,20 @@ test('normalize preserves project chats and clears dangling project references',
   assert.equal(d.chats[1].projectId, null);
 });
 
+test('normalize preserves valid chat working directories without trimming filesystem paths', () => {
+  const d = store.normalize({
+    agents: [{ id: 'a1', providerId: null, modelId: null, connectionIds: [] }],
+    chats: [
+      { id: 'c1', agentId: 'a1', workingDirectory: '/tmp/work folder ', messages: [] },
+      { id: 'c2', agentId: 'a1', workingDirectory: 'x'.repeat(2001), messages: [] },
+      { id: 'c3', agentId: 'a1', workingDirectory: 42, messages: [] }
+    ]
+  });
+  assert.equal(d.chats[0].workingDirectory, '/tmp/work folder ');
+  assert.equal(d.chats[1].workingDirectory, '');
+  assert.equal(d.chats[2].workingDirectory, '');
+});
+
 test('normalize preserves existing values', () => {
   const raw = {
     providers: [{ id: 'p1', name: 'Test', baseUrl: 'http://x', models: [{ id: 'm1', name: 'M1' }] }],

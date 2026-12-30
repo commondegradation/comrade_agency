@@ -224,14 +224,15 @@
           <label class="field"><span class="field-label">${english ? 'Context size' : 'Размер контекста'}</span><input class="input mono" id="engine-context" type="number" min="256" max="131072" step="256" value="${config.contextSize}" /></label>
           <label class="field"><span class="field-label">${english ? 'GPU layers (0 = CPU)' : 'Слои GPU (0 = CPU)'}</span><input class="input mono" id="engine-gpu" type="number" min="0" max="999" value="${config.gpuLayers}" /></label>
         </div>
-        <label class="field"><span class="field-label">${english ? 'Maximum output tokens' : 'Максимум токенов ответа'}</span>
-          <input class="input mono" id="engine-max-tokens" type="number" min="1" max="${Math.max(1, config.contextSize - 1)}" value="${config.maxTokens}" /></label>
         <label class="field"><span class="field-label">${english ? 'Communication style' : 'Стиль общения'}</span>
           <textarea class="input" id="engine-style" rows="2" maxlength="500">${U.esc(config.style)}</textarea>
           <span class="field-hint">${english ? 'Friendly, conversational, supportive. Adjust this to your preference.' : 'Дружелюбный, товарищеский, поддерживающий. Настройте под себя.'}</span></label>
-        <label class="row-toggle"><span>${english ? 'Expert and judge review (3 experts + final judge)' : 'Проверка экспертами и судьёй (3 эксперта + итоговый судья)'}</span>
+        <label class="row-toggle"><span>${english ? 'Long review (draft + 3 experts + judge)' : 'Долгая перепроверка (черновик + 3 эксперта + судья)'}</span>
           <label class="switch"><input type="checkbox" id="engine-review" ${config.expertReview ? 'checked' : ''}/><span></span></label></label>
-        <p class="field-hint">${english ? 'Uses five local generation passes per answer and may take longer.' : 'На каждый ответ выполняется пять локальных проходов; это может занять больше времени.'}</p>
+        <p class="field-hint">${english ? 'Five local generation passes. Turn off for a single-pass, faster answer.' : 'Пять локальных проходов. Отключите, чтобы получать ответ быстрее за один проход.'}</p>
+        <label class="row-toggle"><span>${english ? 'Show reasoning blocks' : 'Показывать блоки рассуждений'}</span>
+          <label class="switch"><input type="checkbox" id="engine-thinking" ${S.data.ui.showThinking ? 'checked' : ''}/><span></span></label></label>
+        <p class="field-hint">${english ? 'Controls whether reasoning is shown in chat; it does not change model generation.' : 'Управляет отображением блоков в чате, но не меняет сам процесс генерации модели.'}</p>
         <label class="row-toggle"><span>${english ? 'Learn a private topic bank from your messages' : 'Вести личный справочник тем по вашим сообщениям'}</span>
           <label class="switch"><input type="checkbox" id="engine-memory" ${config.memoryEnabled ? 'checked' : ''}/><span></span></label></label>
         <p class="field-hint">${english ? 'Only your messages are saved as short, searchable topic notes; assistant claims are not added as facts. Notes are stored locally.' : 'В справочник попадают только короткие заметки по вашим сообщениям, не утверждения ассистента. Хранится локально.'}</p>
@@ -280,13 +281,16 @@
     };
     numberSetting('#engine-context', 'contextSize', 256, 131072);
     numberSetting('#engine-gpu', 'gpuLayers', 0, 999);
-    numberSetting('#engine-max-tokens', 'maxTokens', 1, 131071, true);
     U.qs('#engine-style').onchange = (event) => {
       config.style = event.target.value.trim();
       persistEngine();
     };
     U.qs('#engine-review').onchange = (event) => {
       config.expertReview = event.target.checked;
+      persistEngine();
+    };
+    U.qs('#engine-thinking').onchange = (event) => {
+      S.data.ui.showThinking = event.target.checked;
       persistEngine();
     };
     U.qs('#engine-memory').onchange = (event) => {
@@ -347,6 +351,47 @@
     </div>`;
   };
 
+  V.renderModelCatalog = () => {
+    const el = U.qs('#chat-view');
+    const english = S.data.ui.locale === 'en';
+    const models = [
+      ['comrade_mind_7b', 'General-purpose assistant'],
+      ['comrade_obsidian_7b', 'Reasoning and knowledge work'],
+      ['comrade_ledger_7b', 'Finance and ledger workflows']
+    ];
+    const cards = models.map(([repo, description]) => {
+      const subject = encodeURIComponent(`Model inquiry: ${repo}`);
+      const body = encodeURIComponent(`Hello,\n\nI would like to ask about ${repo}.\nPlease provide current availability, quantized file options, and final price.\n\n`);
+      return `<article class="settings-block">
+        <h4>${U.esc(repo)}</h4>
+        <p class="muted small">${english ? U.esc(description) : ({
+          'General-purpose assistant': 'Универсальная модель',
+          'Reasoning and knowledge work': 'Рассуждения и интеллектуальные задачи',
+          'Finance and ledger workflows': 'Финансовые задачи и учёт'
+        }[description])}</p>
+        <p class="small">${english ? 'From ₽2,000 · final price depends on current quantized release and is confirmed by email.' : 'От 2 000 ₽ · итоговая цена зависит от актуальной квантованной версии и подтверждается по email.'}</p>
+        <div class="row-actions">
+          <a class="btn primary" href="mailto:comradeai@icloud.com?subject=${subject}&body=${body}">${english ? 'Ask by email' : 'Запросить по email'}</a>
+        </div>
+      </article>`;
+    }).join('');
+
+    el.innerHTML = `<div class="page">
+      <div class="page-head">
+        <div>
+          <h2>${english ? 'Model Catalog' : 'Каталог моделей'}</h2>
+          <p class="page-sub">${english ? 'Private Hugging Face model repositories. Purchase inquiries are handled by email.' : 'Приватные репозитории моделей Hugging Face. Запросы о покупке принимаются по email.'}</p>
+        </div>
+      </div>
+      <div class="settings-block">
+        <p class="small">${english
+          ? 'No online payment or downloads are processed in the app. Quantized model files only; adapters are not offered. Availability and exact file details are confirmed by the seller before purchase.'
+          : 'Приложение не принимает оплату и не скачивает файлы. Предлагаются только квантованные файлы моделей; адаптеры не продаются. Наличие и точные файлы подтверждаются продавцом до покупки.'}</p>
+      </div>
+      ${cards}
+    </div>`;
+  };
+
   /* ================================================================== *
    * Connections
    * ================================================================== */
@@ -404,6 +449,13 @@
     const el = U.qs('#chat-view');
     const s = S.data.ui;
     const wallpaper = s.chatWallpaper;
+    const palettes = [
+      ['classic', 'Paper'],
+      ['graphite', 'Graphite'],
+      ['ocean', 'Ocean'],
+      ['forest', 'Forest'],
+      ['plum', 'Plum']
+    ];
     const filterSettings = (theme, label) => {
       const values = wallpaper[theme];
       return `<div class="wallpaper-theme">
@@ -426,6 +478,16 @@
           <label class="switch"><input type="checkbox" id="set-artifact" ${s.autoOpenArtifact ? 'checked' : ''}/><span></span></label></label>
         <label class="row-toggle"><span>Dark theme</span>
           <label class="switch"><input type="checkbox" id="set-theme" ${s.theme === 'dark' ? 'checked' : ''}/><span></span></label></label>
+        <div class="theme-picker-label">Color scheme</div>
+        <div class="theme-picker" role="radiogroup" aria-label="${window.I18n.t('Color scheme')}">
+          ${palettes.map(([value, label]) => `<label class="theme-option">
+            <input type="radio" name="set-palette" value="${value}" ${s.palette === value ? 'checked' : ''} />
+            <span class="theme-option-card">
+              <span class="theme-swatch theme-swatch-${value}" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>${label}</span>
+            </span>
+          </label>`).join('')}
+        </div>
         <label class="row-toggle"><span>Sidebar width</span>
           <input type="range" id="set-sidebar" min="240" max="420" value="${s.sidebarWidth}" /></label>
       </div>
@@ -489,6 +551,13 @@
       set('theme', e.target.checked ? 'dark' : 'light');
       window.App.applyTheme();
     };
+    U.qsa('input[name="set-palette"]').forEach((input) => {
+      input.onchange = () => {
+        if (!input.checked) return;
+        set('palette', input.value);
+        window.App.applyTheme();
+      };
+    });
     U.qs('#set-sidebar').oninput = (e) => {
       set('sidebarWidth', Number(e.target.value));
       window.App.applySidebarWidth();

@@ -120,13 +120,10 @@ async function runStream(cfg, { signal, onEvent = () => {} }) {
   const notes = buildNotes(settings, query);
   const english = data.ui?.locale === 'en';
   const contextSize = settings.contextSize === undefined ? 4096 : Number(settings.contextSize);
-  const maxTokens = settings.maxTokens === undefined ? 768 : Number(settings.maxTokens);
   if (!Number.isInteger(contextSize) || contextSize < 256 || contextSize > 131072) {
     throw new Error('Context size must be an integer between 256 and 131072.');
   }
-  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens >= contextSize) {
-    throw new Error(`Maximum output tokens must be between 1 and ${contextSize - 1}.`);
-  }
+  const maxTokens = contextSize - 1;
   const gpuLayers = settings.gpuLayers === undefined ? 0 : Number(settings.gpuLayers);
   if (!Number.isInteger(gpuLayers) || gpuLayers < 0 || gpuLayers > 999) {
     throw new Error('GPU layers must be an integer between 0 and 999.');
@@ -159,7 +156,7 @@ async function runStream(cfg, { signal, onEvent = () => {} }) {
     const result = await generate(
       `${basePrompt}\n\nPrepare a concise, helpful draft answer. Do not reveal private reasoning; do not claim verification beyond the supplied material.`,
       messages,
-      Math.min(maxTokens, 768)
+      maxTokens
     );
     draft = result.content;
   }
