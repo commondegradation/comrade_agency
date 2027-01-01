@@ -238,6 +238,7 @@
           connectionIds: [],
           webSearch: false,
           computerControl: false,
+          obscuraAccess: false,
           temperature: 0.7
         };
     if (!a.connectionIds) a.connectionIds = [];
@@ -280,6 +281,10 @@
           <label class="row-toggle" for="ag-computer-control">
             <span><span class="field-label">Control this computer</span><br/><span class="field-hint">Enables terminal commands, app settings and discovery of installed CLI-Anything app harnesses. You will approve every command in a confirmation dialog.</span></span>
             <span class="switch"><input type="checkbox" id="ag-computer-control" ${a.computerControl === true ? 'checked' : ''}/><span></span></span>
+          </label>
+          <label class="row-toggle" for="ag-obscura">
+            <span><span class="field-label">Obscura browser</span><br/><span class="field-hint">Lets this agent open public web pages and read their text. You approve every click and field change.</span></span>
+            <span class="switch"><input type="checkbox" id="ag-obscura" ${a.obscuraAccess === true ? 'checked' : ''}/><span></span></span>
           </label>
           <div class="modal-section">
             <div class="modal-section-head"><span>Connections (MCP)</span><button class="btn ghost small" id="ag-add-conn" type="button">Manage…</button></div>
@@ -394,6 +399,7 @@
       a.systemPrompt = U.qs('#ag-prompt', root).value;
       a.webSearch = U.qs('#ag-web-search', root).checked;
       a.computerControl = U.qs('#ag-computer-control', root).checked;
+      a.obscuraAccess = U.qs('#ag-obscura', root).checked;
       a.modelPath = String(a.modelPath || '').trim();
       if (!a.name) return window.TOAST('Give the agent a name', 'error');
       const isNew = !editing;

@@ -2,7 +2,7 @@
   "name": "comrade-agency",
   "productName": "Comrade Agency",
   "version": "1.2.0",
-  "description": "Comrade Agency — local AI desktop chat powered by Comrade Ship, with MCP connections and single-file code artifacts.",
+  "description": "Comrade Agency — local AI desktop chat powered by Comrade Ship, Obscura browser access, MCP connections, and single-file code artifacts.",
   "main": "src/main/main.js",
   "author": {
     "name": "Comrade Agency",
@@ -22,7 +22,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.26.0",
     "mammoth": "^1.13.0",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "playwright-core": "^1.66.1"
   },
   "devDependencies": {
     "electron": "^29.4.6",

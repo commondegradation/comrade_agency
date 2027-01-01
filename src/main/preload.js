@@ -42,11 +42,16 @@ contextBridge.exposeInMainWorld('comrade', {
 
   ai: {
     start: (payload) => ipcRenderer.invoke('ai:start', payload),
+    summarize: (payload) => ipcRenderer.invoke('ai:summarize', payload),
     cancel: (id) => ipcRenderer.invoke('ai:cancel', id),
     onChunk: listeners('ai:chunk')
   },
   engine: {
     pickModel: () => ipcRenderer.invoke('engine:pick-model')
+  },
+  obscura: {
+    pickPath: () => ipcRenderer.invoke('obscura:pick-path'),
+    execute: (agentId, operation, args) => ipcRenderer.invoke('obscura:execute', { agentId, operation, args })
   },
 
   mcp: {

@@ -214,6 +214,19 @@
         </div>
       </div>
       <div class="settings-block">
+        <h4>Obscura</h4>
+        <p class="muted small">${config.obscuraPath
+          ? U.esc(config.obscuraPath)
+          : (english ? 'Choose the Obscura executable to enable local browser access.' : 'Укажите исполняемый файл Obscura для локального доступа к сайтам.')}</p>
+        <p class="field-hint">${english
+          ? 'Install Obscura separately. This app starts it on loopback without stealth mode or a proxy.'
+          : 'Установите Obscura отдельно. Приложение запускает его только локально, без stealth-режима и прокси.'}</p>
+        <div class="row-actions">
+          <button class="btn ghost" id="obscura-pick">${english ? 'Choose Obscura executable' : 'Выбрать файл Obscura'}</button>
+          ${config.obscuraPath ? `<button class="btn ghost" id="obscura-clear">${english ? 'Remove path' : 'Убрать путь'}</button>` : ''}
+        </div>
+      </div>
+      <div class="settings-block">
         <h4>${english ? 'Local model' : 'Локальная модель'}</h4>
         <p class="muted small">${config.modelPath ? U.esc(config.modelPath) : (english ? 'No model selected. Choose a .gguf file to start.' : 'Модель не выбрана. Выберите файл .gguf.')}</p>
         <div class="row-actions">
@@ -259,6 +272,22 @@
         window.TOAST(error.message, 'error');
       }
     };
+    U.qs('#obscura-pick').onclick = async () => {
+      try {
+        const obscuraPath = await window.comrade.obscura.pickPath();
+        if (!obscuraPath) return;
+        config.obscuraPath = obscuraPath;
+        await S.persistNow();
+        V.renderProviders();
+      } catch (error) {
+        window.TOAST(error.message, 'error');
+      }
+    };
+    U.qs('#obscura-clear')?.addEventListener('click', async () => {
+      config.obscuraPath = '';
+      await S.persistNow();
+      V.renderProviders();
+    });
     U.qs('#engine-clear')?.addEventListener('click', async () => {
       config.modelPath = '';
       await S.persistNow();
@@ -357,7 +386,8 @@
     const models = [
       ['comrade_mind_7b', 'General-purpose assistant'],
       ['comrade_obsidian_7b', 'Reasoning and knowledge work'],
-      ['comrade_ledger_7b', 'Finance and ledger workflows']
+      ['comrade_ledger_7b', 'Finance and ledger workflows'],
+      ['comrade_pi_7b', 'Coding and technical workflows']
     ];
     const cards = models.map(([repo, description]) => {
       const subject = encodeURIComponent(`Model inquiry: ${repo}`);
@@ -367,7 +397,8 @@
         <p class="muted small">${english ? U.esc(description) : ({
           'General-purpose assistant': 'Универсальная модель',
           'Reasoning and knowledge work': 'Рассуждения и интеллектуальные задачи',
-          'Finance and ledger workflows': 'Финансовые задачи и учёт'
+          'Finance and ledger workflows': 'Финансовые задачи и учёт',
+          'Coding and technical workflows': 'Программирование и технические задачи'
         }[description])}</p>
         <p class="small">${english ? 'From ₽2,000 · final price depends on current quantized release and is confirmed by email.' : 'От 2 000 ₽ · итоговая цена зависит от актуальной квантованной версии и подтверждается по email.'}</p>
         <div class="row-actions">

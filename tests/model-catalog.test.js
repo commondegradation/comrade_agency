@@ -20,11 +20,11 @@ test('model catalog requests purchases by email without exposing download links'
   vm.runInNewContext(fs.readFileSync('src/renderer/js/views-pages.js', 'utf8'), { window });
   window.Views.renderModelCatalog();
 
-  for (const model of ['comrade_mind_7b', 'comrade_obsidian_7b', 'comrade_ledger_7b']) {
+  for (const model of ['comrade_mind_7b', 'comrade_obsidian_7b', 'comrade_ledger_7b', 'comrade_pi_7b']) {
     assert.ok(element.innerHTML.includes(model));
     assert.ok(element.innerHTML.includes(encodeURIComponent(`Model inquiry: ${model}`)));
   }
-  assert.equal((element.innerHTML.match(/mailto:comradeai@icloud\.com/g) || []).length, 3);
+  assert.equal((element.innerHTML.match(/mailto:comradeai@icloud\.com/g) || []).length, 4);
   assert.match(element.innerHTML, /От 2 000 ₽/);
   assert.match(element.innerHTML, /не принимает оплату и не скачивает файлы/);
   assert.match(element.innerHTML, /адаптеры не продаются/);

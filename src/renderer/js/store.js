@@ -55,6 +55,7 @@
     activeChatId: null,
     comradeShip: {
       modelPath: '',
+      obscuraPath: '',
       modelLibrary: [],
       contextSize: 4096,
       gpuLayers: 0,
@@ -186,6 +187,18 @@
         };
       }
     }
+    if (agent?.obscuraAccess === true) {
+      for (const tool of window.Mcp.OBSCURA_TOOLS) {
+        const name = tool.function.name;
+        result.tools.push(tool);
+        result.map[name] = {
+          obscura: true,
+          operation: name.replace(/^obscura_/, '').replace(/_page$/, ''),
+          connection: { title: 'Obscura' },
+          tool: { name: name.replaceAll('_', ' ') }
+        };
+      }
+    }
     return result;
   };
 
@@ -219,6 +232,7 @@
       title: 'New chat',
       createdAt: Date.now(),
       updatedAt: Date.now(),
+      contextSummary: '',
       messages: []
     };
     S.data.chats.unshift(chat);

@@ -33,6 +33,12 @@ test('renderer store enforces the same connection selection and defaults Russian
         {type:'function',function:{name:'get_app_settings'}},
         {type:'function',function:{name:'update_app_settings'}}
       ],
+      OBSCURA_TOOLS:[
+        {type:'function',function:{name:'obscura_open_page'}},
+        {type:'function',function:{name:'obscura_read_page'}},
+        {type:'function',function:{name:'obscura_click'}},
+        {type:'function',function:{name:'obscura_fill'}}
+      ],
       toolsForConnections:(connections,ids)=>mcp.toolsForConnections(connections,ids)
     }
   };
@@ -52,6 +58,11 @@ test('renderer store enforces the same connection selection and defaults Russian
   assert.ok(computer.includes('run_terminal_command'));
   assert.ok(computer.includes('get_app_settings'));
   assert.ok(computer.includes('update_app_settings'));
+  const withoutBrowser=S.toolsForAgent({connectionIds:[],obscuraAccess:false}).tools.map(tool=>tool.function.name);
+  assert.ok(!withoutBrowser.some(name=>name.startsWith('obscura_')));
+  const browser=S.toolsForAgent({connectionIds:[],obscuraAccess:true}).tools.map(tool=>tool.function.name);
+  assert.ok(browser.includes('obscura_open_page'));
+  assert.ok(browser.includes('obscura_fill'));
 });
 test('renderer projects associate chats and unlink them when deleted', () => {
   const window = {

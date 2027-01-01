@@ -24,6 +24,7 @@ const defaults = () => ({
   activeChatId: null,
   comradeShip: {
     modelPath: '',
+    obscuraPath: '',
     modelLibrary: [],
     contextSize: 4096,
     gpuLayers: process.platform === 'darwin' && process.arch === 'arm64' ? 999 : 0,
@@ -59,6 +60,9 @@ function normalize(raw) {
   data.reminders = reminders.normalize(data.reminders);
   data.connections = Array.isArray(data.connections) ? data.connections : [];
   data.comradeShip = Object.assign(defaults().comradeShip, data.comradeShip || {});
+  data.comradeShip.obscuraPath = typeof data.comradeShip.obscuraPath === 'string'
+    ? data.comradeShip.obscuraPath.trim().slice(0, 4096)
+    : '';
   data.comradeShip.topicBank = topicBank.normalizeBank(data.comradeShip.topicBank);
   const modelLibrary = [];
   const addModel = (modelPath, name = '') => {
@@ -96,6 +100,7 @@ function normalize(raw) {
   }
   data.chats = data.chats.filter((c) => agentIds.has(c.agentId));
   data.chats.forEach((chat) => {
+    chat.contextSummary = typeof chat.contextSummary === 'string' ? chat.contextSummary.slice(0, 8000) : '';
     if (chat.projectId && !projectIds.has(chat.projectId)) chat.projectId = null;
     chat.workingDirectory = typeof chat.workingDirectory === 'string' && chat.workingDirectory.length <= 2000
       ? chat.workingDirectory

@@ -24,10 +24,15 @@ when explicitly enabled and used.
   a separate local judge produces the final answer. Disable this in engine settings
   for faster single-pass replies.
 - **Topic bank** — keeps a private, searchable index of topics from your messages.
-  Only user-written excerpts are stored, notes are retrieved when relevant, and the
-  bank can be inspected or cleared in engine settings.
+  Only user-written excerpts are stored, relevant notes are retrieved in both reasoning
+  modes, and the bank can be inspected or cleared in engine settings.
 - **Agents** — name, avatar (built-in cat pack or your own upload), system prompt,
   temperature, a per-agent local GGUF model, and the tools it is allowed to use.
+- **Obscura browser** — optionally let an agent open and read public websites in a
+  local Obscura browser. Install Obscura separately, select its executable in
+  Comrade Ship settings, and enable browser access per agent. Every click and field
+  change requires a native confirmation; stealth mode, proxies and private-network
+  navigation are not enabled.
 - **Web search** — opt in per agent to let it search DuckDuckGo for current references.
   Search queries are sent to DuckDuckGo only when the agent calls the search tool.
 - **Computer control** — opt in per agent to let it run terminal commands or change
@@ -38,7 +43,9 @@ when explicitly enabled and used.
   are time- and output-limited. App-setting changes are restricted to language, theme,
   reasoning visibility, automatic artifact opening and sidebar width.
 - **Chats** — messenger layout: sidebar of chats on the left, conversation in the
-  middle. Streamed replies, rotating "thinking" captions, visible reasoning blocks and
+  middle. Each chat keeps a local context summary updated after every completed turn;
+  new model requests receive that summary plus the current turn, not the full transcript.
+  Streamed replies, rotating "thinking" captions, visible reasoning blocks and
   tool runs. Set a local custom wallpaper with separate light/dark dimming, grain and
   blur filters. Attach UTF-8 text/code, PDF or DOCX files (up to 8 MB each, 10 per
   message); their extracted text is sent as reference context.
@@ -125,8 +132,9 @@ src/main/            Electron main process
   main.js            window, menu, IPC surface
   preload.js         context-isolated bridge (window.comrade)
   services/store.js  JSON store with atomic writes + normalize
-  services/comrade-ship.js local expert/judge orchestration and memory retrieval
+  services/comrade-ship.js local summaries, expert/judge orchestration and memory retrieval
   services/local-engine.js persistent Rust sidecar and streaming protocol
+  services/obscura.js    local Obscura CDP lifecycle and browser operations
   services/topic-bank.js local topic extraction and retrieval
   services/ai.js     MCP server listing and legacy provider helpers
   services/project-files.js local text, PDF and DOCX extraction

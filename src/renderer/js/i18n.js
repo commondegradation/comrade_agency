@@ -51,6 +51,8 @@
     'Search the web':'Поиск в интернете',
     'Control this computer':'Управление компьютером',
     'Enables terminal commands, app settings and discovery of installed CLI-Anything app harnesses. You will approve every command in a confirmation dialog.':'Открывает терминал, настройки приложения и поиск установленных CLI-Anything-интеграций. Каждую команду нужно отдельно подтвердить в диалоговом окне.',
+    'Obscura browser':'Браузер Obscura',
+    'Lets this agent open public web pages and read their text. You approve every click and field change.':'Разрешает агенту открывать публичные сайты и читать текст. Каждый клик и ввод нужно подтвердить.',
     'Show reasoning blocks':'Показывать рассуждения','Open the artifact panel automatically':'Автоматически открывать панель файлов','Sidebar width':'Ширина боковой панели',
     'Dark theme':'Тёмная тема','Collapse sidebar':'Свернуть панель','Expand sidebar':'Развернуть панель',
     'Color scheme':'Цветовая схема','Paper':'Бумага','Graphite':'Графит','Ocean':'Океан','Forest':'Лес','Plum':'Слива',

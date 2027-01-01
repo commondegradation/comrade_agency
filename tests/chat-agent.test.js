@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 test('agent can reason over multiple tool results before answering', async () => {
   const starts = [];
+  const summaries = [];
   let onChunk;
   const toolOutputs = ['first result', 'second result'];
   const agent = { id: 'agent-1', name: 'Researcher', connectionIds: [] };
@@ -48,6 +49,10 @@ test('agent can reason over multiple tool results before answering', async () =>
         start: async (payload) => {
           starts.push(payload);
           return { id: `stream-${starts.length}` };
+        },
+        summarize: async (payload) => {
+          summaries.push(payload);
+          return 'summary of prior turns';
         },
         cancel: async () => {},
         onChunk: (listener) => {
@@ -95,4 +100,13 @@ test('agent can reason over multiple tool results before answering', async () =>
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(chat.messages.at(-1).text, 'Here is the answer');
   assert.equal(chat.messages.at(-1).status, 'done');
+  assert.equal(chat.contextSummary, 'summary of prior turns');
+  assert.equal(summaries.length, 1);
+  assert.ok(summaries[0].messages.some((message) => message.content === 'second result'));
+
+  await window.ChatRT.send('What should I do next?');
+  assert.equal(starts.length, 4);
+  assert.equal(starts[3].messages.length, 1);
+  assert.equal(starts[3].messages[0].role, 'user');
+  assert.equal(starts[3].contextSummary, 'summary of prior turns');
 });

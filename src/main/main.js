@@ -18,6 +18,7 @@ const mcp = require('./services/mcp');
 const webSearch = require('./services/web-search');
 const reminderService = require('./services/reminders');
 const computerControl = require('./services/computer-control');
+const obscura = require('./services/obscura');
 require('./services/stdio');
 
 const isDev = !app.isPackaged;
@@ -208,6 +209,16 @@ ipcMain.handle('engine:pick-model', async () => {
   return result.filePaths[0];
 });
 
+ipcMain.handle('obscura:pick-path', async () => {
+  const isEnglish = store.get().ui?.locale === 'en';
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: isEnglish ? 'Choose the Obscura executable' : 'Выберите исполняемый файл Obscura',
+    properties: ['openFile']
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return obscura.validateExecutablePath(result.filePaths[0]);
+});
+
 ipcMain.handle('reminder:create', (_e, input = {}) => {
   const data = store.get();
   const chat = data.chats.find((entry) => entry.id === input.chatId);
@@ -350,6 +361,11 @@ ipcMain.handle('ai:start', (e, payload) => {
       if (requested.has(tool.function.name)) payload.tools.push(tool.function);
     }
   }
+  if (agent?.obscuraAccess === true) {
+    for (const tool of obscura.TOOLS) {
+      if (requested.has(tool.function.name)) payload.tools.push(tool.function);
+    }
+  }
   comradeShip.runStream(payload, {
     signal: controller.signal,
     onEvent: send
@@ -362,6 +378,8 @@ ipcMain.handle('ai:start', (e, payload) => {
     .finally(() => streams.delete(id));
   return { id };
 });
+
+ipcMain.handle('ai:summarize', (_e, payload) => comradeShip.summarizeConversation(payload));
 
 ipcMain.handle('ai:cancel', (_e, id) => {
   const c = streams.get(id);
@@ -468,6 +486,51 @@ ipcMain.handle('computer:updateSettings', async (_e, { agentId, settings }) => {
   buildMenu();
   scheduleReminderTimer();
   return { ok: true, settings: computerControl.currentSettings(ui) };
+});
+
+ipcMain.handle('obscura:execute', async (_e, { agentId, operation, args }) => {
+  const data = store.get();
+  const agent = data.agents.find((entry) => entry.id === agentId);
+  if (!agent || agent.obscuraAccess !== true) throw new Error('Obscura browser access is disabled for this agent.');
+  const operations = {
+    obscura_open_page: 'open',
+    obscura_read_page: 'read',
+    obscura_click: 'click',
+    obscura_fill: 'fill'
+  };
+  const action = operations[operation];
+  if (!action) throw new Error('Unknown Obscura browser action.');
+  const validated = obscura.validateAction(action, args);
+  if (action === 'click' || action === 'fill') {
+    const url = await obscura.currentUrl(agentId, data.comradeShip.obscuraPath);
+    const isEnglish = data.ui?.locale === 'en';
+    const choice = await computerControlDialog(agent, {
+      title: isEnglish ? 'Approve website interaction' : 'Подтверждение действия на сайте',
+      message: isEnglish
+        ? `${agent.name} wants to interact with a page in Obscura.`
+        : `${agent.name} запрашивает действие на открытой странице Obscura.`,
+      detail: `URL:\n${url}\n\nAction:\n${JSON.stringify(validated, null, 2).slice(0, 6000)}`
+    });
+    if (choice.response !== 1) {
+      return { ok: false, output: isEnglish ? 'User declined the website interaction.' : 'Пользователь отклонил действие на сайте.' };
+    }
+  }
+  return { ok: true, output: await obscura.execute(agentId, action, validated, data.comradeShip.obscuraPath) };
+});
+
+let obscuraStopped = false;
+let obscuraStopping = false;
+app.on('before-quit', (event) => {
+  if (obscuraStopped) return;
+  event.preventDefault();
+  if (obscuraStopping) return;
+  obscuraStopping = true;
+  obscura.stop().catch((error) => {
+    console.error('[obscura] could not stop browser:', error.message);
+  }).finally(() => {
+    obscuraStopped = true;
+    app.quit();
+  });
 });
 
 ipcMain.handle('knowledge:search', (_e, query) => knowledge.search(query));

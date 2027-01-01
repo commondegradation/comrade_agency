@@ -61,7 +61,7 @@ test('expert review uses five local passes and stores only the user message in m
       style: 'supportive',
       expertReview: true,
       memoryEnabled: true,
-      topicBank: []
+      topicBank: [{ topic: 'python', content: 'I prefer concise Python explanations', source: 'chat' }]
     },
     ui: { locale: 'en' }
   });
@@ -86,6 +86,7 @@ test('expert review uses five local passes and stores only the user message in m
 
     assert.equal(result.content, 'final answer');
     assert.equal(calls.length, 5);
+    assert.ok(calls.every((request) => request.context.some((note) => note.topic === 'python')));
     assert.ok(events.some((event) => event.phase.includes('Evidence expert') && event.step === 2 && event.total === 5));
     assert.ok(events.some((event) => event.type === 'delta'));
     const saved = store.get().comradeShip.topicBank;
@@ -109,28 +110,64 @@ test('an agent-specific GGUF overrides the default model', async () => {
       maxTokens: 512,
       style: 'concise',
       expertReview: false,
-      memoryEnabled: false
+      memoryEnabled: true,
+      topicBank: [{ topic: 'python', content: 'User prefers concise Python explanations.', source: 'chat' }]
     },
     ui: { locale: 'en' }
   });
   const originalGenerate = engine.generate;
   let selectedPath = '';
   let selectedMaxTokens = 0;
+  let selectedContext;
   engine.generate = async (model, request) => {
     selectedPath = model.modelPath;
     selectedMaxTokens = request.maxTokens;
+    selectedContext = request.context;
     return { content: 'hello' };
   };
   try {
     const result = await comradeShip.runStream({
       agentId: 'a1',
-      messages: [{ role: 'user', content: 'hello' }],
+      messages: [{ role: 'user', content: 'hello Python' }],
       tools: [],
       temperature: 0.4
     }, { signal: new AbortController().signal });
     assert.equal(result.content, 'hello');
     assert.equal(selectedPath, '/models/agent.gguf');
     assert.equal(selectedMaxTokens, 4095);
+    assert.ok(selectedContext.some((note) => note.topic === 'python'));
+  } finally {
+    engine.generate = originalGenerate;
+  }
+});
+
+test('conversation summaries use the selected agent model and include tool findings', async () => {
+  store.set({
+    agents: [{ id: 'a1', modelPath: '/models/agent.gguf' }],
+    comradeShip: { modelPath: '/models/default.gguf', contextSize: 4096, gpuLayers: 2 },
+    ui: { locale: 'en' }
+  });
+  const originalGenerate = engine.generate;
+  let selectedPath;
+  let request;
+  engine.generate = async (model, value) => {
+    selectedPath = model.modelPath;
+    request = value;
+    return { content: '<think>private</think>Updated, concise context.' };
+  };
+  try {
+    const summary = await comradeShip.summarizeConversation({
+      agentId: 'a1',
+      previousSummary: 'Earlier decision',
+      userText: 'Find the current version',
+      assistantText: 'The current version is 2.',
+      messages: [{ role: 'tool', content: 'Version 2 found on the official page.' }]
+    });
+    assert.equal(summary, 'Updated, concise context.');
+    assert.equal(selectedPath, '/models/agent.gguf');
+    assert.match(request.messages[0].content, /Earlier decision/);
+    assert.match(request.messages[0].content, /Version 2 found on the official page/);
+    assert.deepEqual(request.context, []);
   } finally {
     engine.generate = originalGenerate;
   }
